@@ -31,36 +31,6 @@ jobs:
           test -n "$SDK_MANAGER"
           yes | "$SDK_MANAGER" --licenses >/dev/null || true
           "$SDK_MANAGER" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
-      - name: Download licensed production 3D assets
-        shell: bash
-        run: |
-          set -euxo pipefail
-          mkdir -p assets
-          curl -fL --retry 3 'https://mint.gg/free-3d-models/download/green-sedan-car.glb' -o assets/green_sedan.glb
-          curl -fL --retry 3 'https://mint.gg/free-3d-models/download/black-sedan-car.glb' -o assets/black_sedan.glb
-          curl -fL --retry 3 'https://mint.gg/free-3d-models/download/realistic-city-building.glb' -o assets/city_building.glb
-          curl -fL --retry 3 'https://mint.gg/free-3d-models/download/city-block-corner-building.glb' -o assets/corner_building.glb
-          curl -fL --retry 3 'https://characters.vinish.dev/h1-base-bodies/man-average.glb' -o assets/man_average.glb
-          if curl -fL --retry 2 'https://ambientcg.com/get?file=Asphalt001_1K-JPG.zip' -o /tmp/coast-asphalt.zip; then
-            python3 - <<'PY'
-          from zipfile import ZipFile
-          import pathlib
-          with ZipFile('/tmp/coast-asphalt.zip') as z:
-              for name in z.namelist():
-                  if name.lower().endswith(('_color.jpg','_color.jpeg','_color.png')):
-                      p=pathlib.Path('assets/asphalt_color.jpg')
-                      p.write_bytes(z.read(name))
-                      print('Imported asphalt PBR albedo:',name,len(p.read_bytes()))
-                      break
-          PY
-          fi
-          python3 - <<'PY'
-          import struct,pathlib
-          for p in pathlib.Path('assets').glob('*.glb'):
-              with p.open('rb') as f: head=f.read(12)
-              assert len(head)==12 and head[:4]==b'glTF' and struct.unpack('<I',head[8:])[0]==p.stat().st_size,(str(p),head,p.stat().st_size)
-              print('Valid GLB:',p,p.stat().st_size)
-          PY
       - name: Install Godot editor and templates
         shell: bash
         run: |
