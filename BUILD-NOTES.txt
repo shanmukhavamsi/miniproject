@@ -1,0 +1,1 @@
+Coastline City Android v0.1 prototype. The repository contains Godot 4.8 source and a GitHub Actions APK workflow.
