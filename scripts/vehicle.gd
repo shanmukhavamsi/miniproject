@@ -1,7 +1,6 @@
 extends Node3D
 class_name CityVehicle
 
-const MODEL_PATH:String="res://assets/green_sedan.glb"
 var speed:float=0.0
 var max_speed:float=29.0
 var reverse_speed:float=-9.0
@@ -13,19 +12,15 @@ var body:Node3D
 var body_pitch:float=0.0
 
 func _ready()->void:
-	name="PlayableDetailedSedan"
-	body=Node3D.new()
-	body.name="CarBodyPivot"
-	add_child(body)
-	var scene:PackedScene=load(MODEL_PATH) as PackedScene
-	if scene!=null:
-		var car_model:Node3D=scene.instantiate() as Node3D
-		car_model.name="PBR_Detailed_Green_Sedan"
-		car_model.scale=Vector3.ONE*2.42
-		car_model.position=Vector3(0,.67,0)
-		body.add_child(car_model)
-	else:
-		CityArt.make_car(body,CityArt.material(Color("23554e"),.14,.56),CityArt.material(Color("243d4c"),.08,.33),CityArt.material(Color("13191b")),CityArt.material(Color("abb9bd"),.21,.66),CityArt.material(Color("fff4d0"),.15,0,true))
+	name="PlayableSedan"
+	var paint:=CityArt.material(Color("23554e"),.14,.56)
+	var glass:=CityArt.material(Color("243d4c"),.08,.33)
+	var tire:=CityArt.material(Color("13191b"),.95)
+	var chrome:=CityArt.material(Color("abb9bd"),.21,.66)
+	var light:=CityArt.material(Color("fff4d0"),.15,0,true)
+	body=CityArt.make_car(self,paint,glass,tire,chrome,light)
+	body.name="VehicleBody"
+	CityArt.mesh_box(self,Vector3(0,.93,0),Vector3(2,.07,3.5),CityArt.material(Color("0c2322"),.95))
 
 func tick_drive(delta:float, direction:Vector2, brake:bool)->void:
 	if not driven:
