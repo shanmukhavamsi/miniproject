@@ -23,7 +23,7 @@ func _ready() -> void:
 	add_child(main_car)
 	_spawn_people_and_traffic()
 	camera=Camera3D.new()
-	camera.fov=73.0
+	camera.fov=69.0
 	camera.near=.09
 	camera.far=600.0
 	camera.current=true
@@ -41,22 +41,22 @@ func _add_environment() -> void:
 	env.background_mode=Environment.BG_SKY
 	var sky:=Sky.new()
 	var atmos:=ProceduralSkyMaterial.new()
-	atmos.sky_top_color=Color("3286b1")
-	atmos.sky_horizon_color=Color("a2cfe0")
-	atmos.ground_bottom_color=Color("b9aa80")
-	atmos.ground_horizon_color=Color("bac8bf")
+	atmos.sky_top_color=Color("346e96")
+	atmos.sky_horizon_color=Color("a7c5cf")
+	atmos.ground_bottom_color=Color("a49b82")
+	atmos.ground_horizon_color=Color("b7b9af")
 	sky.sky_material=atmos
 	env.sky=sky
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
 	env.reflected_light_source=Environment.REFLECTION_SOURCE_BG
-	env.ambient_light_energy=.84
+	env.ambient_light_energy=.67
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	var world:=WorldEnvironment.new()
 	world.environment=env
 	add_child(world)
 	var sun:=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-53,-24,0)
-	sun.light_energy=1.25
+	sun.light_energy=1.07
 	sun.light_color=Color("fff3db")
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=95.0
@@ -65,7 +65,7 @@ func _add_environment() -> void:
 func _spawn_people_and_traffic() -> void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=12771
-	for i in range(18):
+	for i in range(9):
 		var npc:=CityPedestrian.new()
 		var gx:float=float(rng.randi_range(-2,1)) * 78.0 + 39.0
 		var gz:float=float(rng.randi_range(-2,1)) * 78.0 + 39.0
@@ -75,7 +75,7 @@ func _spawn_people_and_traffic() -> void:
 		else:
 			npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
 		add_child(npc)
-	for i in range(15):
+	for i in range(10):
 		var npc_car:=CityTraffic.new()
 		var line:int=i%5 - 2
 		var point:float=-174 + fposmod(float(i*21),344.0)
@@ -126,7 +126,7 @@ func _physics_process(delta:float) -> void:
 			hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
 	var target_pos:Vector3=main_car.global_position if main_car.driven else player.global_position
 	var forward:Vector3=Vector3(sin(yaw),0,-cos(yaw))
-	var distance_:float=9.3 if main_car.driven else 5.9
+	var distance_:float=8.9 if main_car.driven else 5.8
 	var lift:float=4.1 if main_car.driven else 3.5
 	var cam_target:Vector3=target_pos-forward*distance_+Vector3.UP*(lift+pitch*4.0)
 	camera.global_position=camera.global_position.lerp(cam_target,clampf(delta*6.2,0,1))
