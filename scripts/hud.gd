@@ -365,7 +365,7 @@ func _draw_center_text(p:Vector2,label:String,size_:float)->void:
 	var size_i:int=int(size_)
 	draw_string(ThemeDB.fallback_font,p+Vector2(-label.length()*size_*.29,size_*.35),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size_i,Color("fafffa"))
 
-func _circle_ui(p:Vector2,r:float,fill:Color,outline:Color,width_:float)->void:
+func _circle_ui(p:Vector2,r:float,fill:Color,outline:Color,width_:float=2.5)->void:
 	draw_circle(p,r,fill)
 	draw_arc(p,r,0,TAU,48,outline,width_,true)
 
