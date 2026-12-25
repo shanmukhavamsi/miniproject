@@ -6,6 +6,10 @@ on:
       - README.md
   workflow_dispatch:
 
+concurrency:
+  group: coastline-android-main
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -31,6 +35,17 @@ jobs:
           test -n "$SDK_MANAGER"
           yes | "$SDK_MANAGER" --licenses >/dev/null || true
           "$SDK_MANAGER" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+      - name: Validate all six approved 3D assets
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/download_approved_assets.py
+      - name: Fetch CC0 realistic PBR road and pavement materials
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/download_surface_materials.py
+          find assets -maxdepth 2 -type f -printf '%p %s bytes\\n' | sort
       - name: Install Godot editor and templates
         shell: bash
         run: |
@@ -71,6 +86,15 @@ jobs:
           if grep -Ei 'SCRIPT ERROR|Parse Error|ERROR:.*(Could not|Parser)' /tmp/coast-import.log; then
             exit 1
           fi
+      - name: Runtime smoke test of 3D scene initialization
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 50 "$GODOT" --headless --path . --quit-after 25 2>&1 | tee /tmp/coast-startup.log
+          if grep -Ei 'SCRIPT ERROR|Parse Error|Invalid call|ERROR:' /tmp/coast-startup.log; then
+            exit 1
+          fi
       - name: Export signed Android debug APK
         shell: bash
         run: |
@@ -79,6 +103,7 @@ jobs:
           /tmp/coastgodot/Godot_v4.8-stable_linux.x86_64 --headless --path . --export-debug Android build/coastline-city-debug.apk
           test -s build/coastline-city-debug.apk
           unzip -t build/coastline-city-debug.apk | tail -2
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/coastline-city-debug.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
