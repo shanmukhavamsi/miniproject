@@ -1,0 +1,23 @@
+name: Validate Approved 3D Assets
+on:
+  push:
+    branches: [main]
+    paths: [scripts/download_approved_assets.py, .github/workflows/asset-validation.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch exactly six approved GLB models and check mesh/animation metadata
+        run: python3 scripts/download_approved_assets.py
+      - name: Upload validated source assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coastline-City-approved-assets
+          path: assets/
+          retention-days: 30
+          if-no-files-found: error
