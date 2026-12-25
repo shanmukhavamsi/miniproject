@@ -154,6 +154,8 @@ func _draw()->void:
 		draw_rect(Rect2(Vector2.ZERO,s),Color(.015,.04,.07,.53))
 		draw_string(font,Vector2(s.x*.5-65*u,s.y*.5),"PAUSED",HORIZONTAL_ALIGNMENT_LEFT,-1,int(36*u),Color.WHITE)
 		draw_string(font,Vector2(s.x*.5-125*u,s.y*.5+42*u),"TAP II OR PRESS ESC TO RESUME",HORIZONTAL_ALIGNMENT_LEFT,-1,int(16*u),Color("bbd6d7"))
+		draw_string(font,Vector2(25*u,s.y-45*u),"3D models: Casual Man and Street Runner by vinish.dev - CC BY 4.0",HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*u),Color("cbe0d7"))
+		draw_string(font,Vector2(25*u,s.y-25*u),"CC0 cars, buildings: mint.gg | CC0 surface materials: ambientCG.com",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("adc5bc"))
 
 func _circle_ui(p:Vector2,r:float,fill:Color,outline:Color)->void:
 	draw_circle(p,r,fill)
