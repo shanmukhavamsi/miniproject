@@ -27,6 +27,9 @@ static func add_car(parent:Node3D,path:String)->Node3D:
 	# 2.42x gives a 4.59 m long real-size sedan, ~1.99 m width, 1.47 m high.
 	# The imported model is centered on origin, so raise it to road level.
 	visual.scale=Vector3.ONE*2.42
+	# The approved sedan GLBs have bright headlamps at +Z and red tail lamps at -Z.
+	# Godot car physics advances along -Z; rotate mesh so the front faces -Z.
+	visual.rotation.y=PI
 	visual.position=Vector3(0,.735,0)
 	parent.add_child(visual)
 	return visual
