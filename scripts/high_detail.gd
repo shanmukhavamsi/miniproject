@@ -4,8 +4,8 @@ class_name HighDetail
 ## The six approved GLBs are imported as Godot PackedScenes.
 ## Their authored PBR materials and texture maps are retained intact.
 
-const GREEN: String = "res://assets/green_sedan.glb"
-const BLACK: String = "res://assets/black_sedan.glb"
+const GREEN: String = "res://assets/green_sedan_wheels.glb"
+const BLACK: String = "res://assets/black_sedan_wheels.glb"
 const MAN: String = "res://assets/casual_man.glb"
 const RUNNER: String = "res://assets/street_runner.glb"
 const CITY_BUILDING: String = "res://assets/realistic_city_building.glb"
@@ -34,6 +34,36 @@ static func add_car(parent:Node3D,path:String)->Node3D:
 	parent.add_child(visual)
 	return visual
 
+# The original CC0 sedans had all 4 wheels fused into one mesh.
+# The build step splits the ORIGINAL triangles into named wheel pivots; UVs,
+# normals, geometry and the approved textures remain unchanged.
+static func car_wheel_nodes(visual:Node3D)->Dictionary:
+	var wheels:Dictionary={}
+	for name:String in ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]:
+		var pivot:Node3D=visual.find_child(name,true,false) as Node3D
+		if pivot==null:
+			push_error("Missing original sedan wheel: "+name)
+			continue
+		var roll:Node3D=visual.find_child(name+"_Roll",true,false) as Node3D
+		if roll==null:
+			push_error("Missing rolling wheel pivot: "+name)
+			continue
+		wheels[name]={"steering_pivot":pivot,"roll_pivot":roll}
+	return wheels
+
+static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:float)->void:
+	# Mesh wheel radius ~0.14 model units * 2.42 = 0.339 metres.
+	var radians:float=-travel_m/.339
+	for wheel:String in wheels.keys():
+		var data:Dictionary=wheels[wheel]
+		var pivot:Node3D=data["steering_pivot"] as Node3D
+		var roll:Node3D=data["roll_pivot"] as Node3D
+		if pivot==null or roll==null:
+			continue
+		roll.rotate_x(radians)
+		var target:float=steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") else 0.0
+		pivot.rotation.y=lerp_angle(pivot.rotation.y,target,clampf(delta*12.0,0.0,1.0))
+
 static func add_character(parent:Node3D,path:String)->Dictionary:
 	var visual:Node3D=imported_model(path)
 	visual.name="ImportedRiggedHuman"
@@ -42,6 +72,15 @@ static func add_character(parent:Node3D,path:String)->Dictionary:
 	visual.rotation.y=PI
 	parent.add_child(visual)
 	var animator:AnimationPlayer=visual.find_child("AnimationPlayer",true,false) as AnimationPlayer
+	# glTF imports do not necessarily mark Idle/Walk/Run as looping.
+	# Without this, Run finishes after 0.7 seconds and freezes the last pose.
+	if animator!=null:
+		for animation_name:String in animator.get_animation_list():
+			var short_name:String=animation_name.get_slice("/",animation_name.get_slice_count("/")-1)
+			if short_name.to_lower() in ["idle","walk","run","jog","sprint"]:
+				var clip:Animation=animator.get_animation(animation_name)
+				if clip!=null:
+					clip.loop_mode=Animation.LOOP_LINEAR
 	return {"visual":visual,"animator":animator,"last_clip":""}
 
 static func play_clip(state:Dictionary,clip:String,blend:float=.18)->void:
@@ -57,6 +96,9 @@ static func play_clip(state:Dictionary,clip:String,blend:float=.18)->void:
 	if chosen=="":
 		push_warning("Animated human clip missing: "+clip)
 		return
+	var resource:Animation=anim.get_animation(chosen)
+	if resource!=null and resource.loop_mode!=Animation.LOOP_LINEAR:
+		resource.loop_mode=Animation.LOOP_LINEAR
 	anim.play(chosen,blend)
 	state["last_clip"]=clip
 
