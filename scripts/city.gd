@@ -49,7 +49,8 @@ func _pbr_ground(kind:String,tint:Color,tiling:float)->StandardMaterial3D:
 	m.normal_enabled=true
 	m.normal_texture=load(path+"normal.jpg")
 	m.normal_scale=.55
-	m.roughness_texture=load(path+"roughness.jpg")
+	if ResourceLoader.exists(path+"roughness.jpg"):
+		m.roughness_texture=load(path+"roughness.jpg")
 	m.uv1_triplanar=true
 	m.uv1_world_triplanar=true
 	m.uv1_scale=Vector3(tiling,tiling,tiling)
