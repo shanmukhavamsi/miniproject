@@ -1,111 +1,261 @@
 extends Control
 class_name CityHUD
 
+# Two completely independent layouts:
+# - On foot: virtual joystick, run, jump, enter car
+# - In vehicle: GTA-style left/right steering, brake, accelerator, reverse gear
+# Multitouch buttons support steering + accelerator at the same time.
+
 var player_position:Vector3=Vector3.ZERO
-var camera_yaw:float=0
+var camera_yaw:float=0.0
 var speed:int=0
 var in_car:bool=false
+var reverse_selected:bool=false
 var objective:String="FIND A VEHICLE"
 var move_touch:int=-1
 var look_touch:int=-1
-var look_anchor:Vector2
 var move_vector:Vector2=Vector2.ZERO
 var cam_change:Vector2=Vector2.ZERO
 var button_touch:Dictionary={}
 var one_shot_interact:bool=false
 var one_shot_jump:bool=false
+var one_shot_reverse:bool=false
+var one_shot_camera:bool=false
 var sprint_held:bool=false
 var brake_held:bool=false
 var paused:bool=false
 
+# Optional control-layout editor and per-device persistence.
+var customize_mode:bool=false
+var edit_touch:int=-1
+var edit_key:String=""
+var button_overrides:Dictionary={}
+const LAYOUT_SAVE:String="user://coastline_custom_buttons.cfg"
+
 func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_load_layout()
 
 func _process(_delta:float)->void:
 	queue_redraw()
 
+func _scale()->float:
+	return clampf(get_viewport_rect().size.y/720.0,.62,1.5)
+
+func _default_buttons()->Dictionary:
+	var s:Vector2=get_viewport_rect().size
+	var u:float=_scale()
+	if in_car:
+		# GTA: steering arrows LEFT; brake and gas RIGHT; exit/camera upper right.
+		return {
+			"turn_left":Vector2(120*u,s.y-128*u),
+			"turn_right":Vector2(272*u,s.y-128*u),
+			"car_brake":Vector2(s.x-220*u,s.y-128*u),
+			"car_gas":Vector2(s.x-88*u,s.y-128*u),
+			"reverse":Vector2(s.x-339*u,s.y-102*u),
+			"interact":Vector2(s.x-94*u,155*u),
+			"camera":Vector2(s.x-217*u,155*u),
+			"pause":Vector2(s.x-35*u,35*u)
+		}
+	return {
+		"interact":Vector2(s.x-102*u,s.y-244*u),
+		"jump":Vector2(s.x-103*u,s.y-111*u),
+		"sprint":Vector2(s.x-240*u,s.y-110*u),
+		"pause":Vector2(s.x-35*u,35*u)
+	}
+
 func buttons()->Dictionary:
 	var s:Vector2=get_viewport_rect().size
-	var u:float=clampf(s.y/720.0,.60,1.32)
-	return {
-		"interact":Vector2(s.x-210*u,s.y-210*u),
-		"jump":Vector2(s.x-96*u,s.y-218*u),
-		"sprint":Vector2(s.x-278*u,s.y-91*u),
-		"brake":Vector2(s.x-187*u,s.y-90*u),
-		"gas":Vector2(s.x-93*u,s.y-87*u),
-		"pause":Vector2(s.x-38*u,39*u)
-	}
+	var defaults:Dictionary=_default_buttons()
+	for key:String in defaults.keys():
+		if button_overrides.has(key):
+			var rel:Vector2=button_overrides[key]
+			defaults[key]=Vector2(clampf(rel.x,.04,.96)*s.x,clampf(rel.y,.08,.96)*s.y)
+	return defaults
+
+func _radius(key:String)->float:
+	var u:float=_scale()
+	match key:
+		"turn_left","turn_right":return 58*u
+		"car_brake","car_gas":return 54*u
+		"reverse":return 34*u
+		"interact","camera":return 37*u
+		"jump","sprint":return 43*u
+		"pause":return 24*u
+	return 40*u
+
+func _hit_button(p:Vector2)->String:
+	var positions:Dictionary=buttons()
+	for key:String in positions.keys():
+		if p.distance_to(positions[key])<=_radius(key):
+			return key
+	return ""
+
+func _setting_command(p:Vector2)->String:
+	var s:Vector2=get_viewport_rect().size
+	var u:float=_scale()
+	if Rect2(Vector2(s.x*.5-210*u, s.y*.5+20*u),Vector2(190*u,50*u)).has_point(p):
+		return "edit" if not customize_mode else "done"
+	if Rect2(Vector2(s.x*.5+20*u, s.y*.5+20*u),Vector2(190*u,50*u)).has_point(p):
+		return "reset"
+	if Rect2(Vector2(s.x*.5-90*u,s.y*.5+86*u),Vector2(180*u,48*u)).has_point(p):
+		return "resume"
+	return ""
 
 func _input(event:InputEvent)->void:
 	if event is InputEventScreenTouch:
 		var touch:InputEventScreenTouch=event
-		var size_:Vector2=get_viewport_rect().size
 		if touch.pressed:
+			if paused:
+				var command:String=_setting_command(touch.position)
+				match command:
+					"edit":
+						customize_mode=true
+						return
+					"done":
+						customize_mode=false
+						edit_touch=-1
+						_save_layout()
+						return
+					"reset":
+						button_overrides.clear()
+						_save_layout()
+						return
+					"resume":
+						customize_mode=false
+						paused=false
+						_clear_holds()
+						return
+				if customize_mode:
+					var move_key:String=_hit_button(touch.position)
+					if move_key!="" and move_key!="pause":
+						edit_touch=touch.index
+						edit_key=move_key
+					return
+				if _hit_button(touch.position)=="pause":
+					paused=false
+					_clear_holds()
+				return
 			var chosen:String=_hit_button(touch.position)
 			if chosen!="":
 				button_touch[touch.index]=chosen
-				if chosen=="interact":one_shot_interact=true
-				if chosen=="jump":one_shot_jump=true
-				if chosen=="sprint":sprint_held=true
-				if chosen=="brake":brake_held=true
-				if chosen=="pause":paused=not paused
-			elif touch.position.x<size_.x*.46 and touch.position.y>size_.y*.34 and move_touch<0:
+				match chosen:
+					"interact":one_shot_interact=true
+					"jump":one_shot_jump=true
+					"reverse":one_shot_reverse=true
+					"camera":one_shot_camera=true
+					"pause":
+						paused=true
+						_clear_holds()
+				_refresh_holds()
+			elif not in_car and touch.position.x<get_viewport_rect().size.x*.46 and touch.position.y>get_viewport_rect().size.y*.35 and move_touch<0:
 				move_touch=touch.index
 				_update_stick(touch.position)
 			elif look_touch<0:
 				look_touch=touch.index
-				look_anchor=touch.position
 		else:
+			if touch.index==edit_touch:
+				edit_touch=-1
+				edit_key=""
+				_save_layout()
+				return
 			if touch.index==move_touch:
 				move_touch=-1
 				move_vector=Vector2.ZERO
-			if touch.index==look_touch:look_touch=-1
+			if touch.index==look_touch:
+				look_touch=-1
 			if button_touch.has(touch.index):
-				var b:String=button_touch[touch.index]
-				if b=="sprint":sprint_held=false
-				if b=="brake":brake_held=false
 				button_touch.erase(touch.index)
-	if event is InputEventScreenDrag:
+				_refresh_holds()
+	elif event is InputEventScreenDrag:
 		var drag:InputEventScreenDrag=event
-		if drag.index==move_touch:_update_stick(drag.position)
-		elif drag.index==look_touch:cam_change+=drag.relative
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		cam_change+=event.relative
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode==KEY_ESCAPE:paused=not paused
+		if customize_mode and drag.index==edit_touch and edit_key!="":
+			var s:Vector2=get_viewport_rect().size
+			button_overrides[edit_key]=Vector2(
+				clampf(drag.position.x/s.x,.04,.96),
+				clampf(drag.position.y/s.y,.08,.96)
+			)
+		elif not paused and drag.index==move_touch and not in_car:
+			_update_stick(drag.position)
+		elif not paused and drag.index==look_touch:
+			cam_change+=drag.relative
+	elif event is InputEventMouseMotion:
+		if not paused and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			cam_change+=event.relative
+	elif event is InputEventKey:
+		var key:InputEventKey=event
+		if key.pressed and not key.echo:
+			if key.keycode==KEY_ESCAPE:
+				paused=not paused
+				customize_mode=false
+				if paused:_clear_holds()
+			elif key.keycode==KEY_R and in_car:
+				one_shot_reverse=true
+			elif key.keycode==KEY_C:
+				one_shot_camera=true
 
-func _hit_button(p:Vector2)->String:
-	var bs:Dictionary=buttons()
-	var u:float=clampf(get_viewport_rect().size.y/720.0,.62,1.32)
-	for k in bs.keys():
-		if p.distance_to(bs[k])<43*u:return k
-	return ""
+func _load_layout()->void:
+	var config:=ConfigFile.new()
+	if config.load(LAYOUT_SAVE)!=OK:return
+	for key:String in config.get_section_keys("button_positions"):
+		var pos:Variant=config.get_value("button_positions",key)
+		if pos is Vector2:
+			button_overrides[key]=pos
+
+func _save_layout()->void:
+	var config:=ConfigFile.new()
+	for key:String in button_overrides.keys():
+		config.set_value("button_positions",key,button_overrides[key])
+	config.save(LAYOUT_SAVE)
+
+func _clear_holds()->void:
+	button_touch.clear()
+	move_touch=-1
+	look_touch=-1
+	move_vector=Vector2.ZERO
+	sprint_held=false
+	brake_held=false
+
+func _refresh_holds()->void:
+	sprint_held=_button_down("sprint")
+	brake_held=_button_down("car_brake")
+
+func _button_down(button_name:String)->bool:
+	for value:Variant in button_touch.values():
+		if value==button_name:return true
+	return false
 
 func _update_stick(p:Vector2)->void:
 	var s:Vector2=get_viewport_rect().size
-	var u:float=clampf(s.y/720.0,.60,1.32)
-	var center:=Vector2(118*u,s.y-110*u)
-	move_vector=(p-center)/(64*u)
-	if move_vector.length()>1:move_vector=move_vector.normalized()
+	var u:float=_scale()
+	var center:=Vector2(126*u,s.y-124*u)
+	move_vector=(p-center)/(67*u)
+	if move_vector.length()>1.0:
+		move_vector=move_vector.normalized()
 
 func get_move_vector()->Vector2:
 	var keyboard:Vector2=Input.get_vector("move_left","move_right","move_forward","move_back")
-	var mobile:Vector2=move_vector
-	if in_car:
-		if _button_down("gas"):mobile.y=-1
-		if brake_held:mobile.y=1
-	return keyboard if keyboard.length()>mobile.length() else mobile
+	if not in_car:
+		return keyboard if keyboard.length()>move_vector.length() else move_vector
 
-func _button_down(key:String)->bool:
-	for value in button_touch.values():
-		if value==key:return true
-	return false
+	# Vehicle direction is independent of the virtual walking joystick.
+	# The brake never sends reverse throttle. Reverse requires its own R gear.
+	var steer:float=0.0
+	if _button_down("turn_left"):steer-=1.0
+	if _button_down("turn_right"):steer+=1.0
+	if absf(keyboard.x)>absf(steer):steer=keyboard.x
+	var accelerator:bool=_button_down("car_gas") or Input.is_action_pressed("move_forward")
+	brake_held=_button_down("car_brake") or Input.is_action_pressed("move_back") or Input.is_action_pressed("jump")
+	var throttle:float=0.0
+	if accelerator and not brake_held:
+		throttle=1.0 if reverse_selected else -1.0
+	return Vector2(steer,throttle)
 
 func take_look_delta()->Vector2:
-	var d:Vector2=cam_change
+	var change:Vector2=cam_change
 	cam_change=Vector2.ZERO
-	return d
+	return change
 
 func take_interact()->bool:
 	var fired:bool=one_shot_interact or Input.is_action_just_pressed("interact")
@@ -117,49 +267,108 @@ func take_jump()->bool:
 	one_shot_jump=false
 	return fired
 
+func take_reverse_toggle()->bool:
+	var fired:bool=one_shot_reverse
+	one_shot_reverse=false
+	return fired
+
+func take_camera_toggle()->bool:
+	var fired:bool=one_shot_camera
+	one_shot_camera=false
+	return fired
+
 func _draw()->void:
 	var s:Vector2=get_viewport_rect().size
-	var u:float=clampf(s.y/720.0,.6,1.32)
+	var u:float=_scale()
 	var font:Font=ThemeDB.fallback_font
-	_draw_minimap(Vector2(104*u,112*u),83*u,u)
-	var center:Vector2=Vector2(118*u,s.y-110*u)
-	_circle_ui(center,73*u,Color(.05,.12,.17,.26),Color(.77,.91,.94,.2))
-	_circle_ui(center+move_vector*63*u,25*u,Color(.70,.87,.94,.30),Color(.9,1,1,.38))
-	var bs:Dictionary=buttons()
-	for key in ["interact","jump","sprint","brake","gas","pause"]:
-		var active:bool=_button_down(key)
-		var fill:Color=Color(.16,.31,.38,.42) if not active else Color(.26,.77,.63,.72)
-		_circle_ui(bs[key],(22 if key=="pause" else 41)*u,fill,Color(.8,.97,1,.47))
-		var name_:String=""
-		match key:
-			"interact":name_="EXIT" if in_car else "CAR"
-			"jump":name_="HOP" if not in_car else "HORN"
-			"sprint":name_="RUN" if not in_car else "STEER"
-			"brake":name_="STOP"
-			"gas":name_="GAS" if in_car else "HIT"
-			"pause":name_="II"
-		var fs:int=int(16*u)
-		draw_string(font,bs[key]+Vector2(-name_.length()*fs*.29,fs*.36),name_,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color("f3faf6"))
-	draw_rect(Rect2(Vector2(s.x*.5-149*u,16*u),Vector2(298*u,55*u)),Color(.015,.10,.14,.57))
-	draw_string(font,Vector2(s.x*.5-133*u,36*u),"COASTLINE CITY / FREEROAM",HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("95e4bf"))
-	draw_string(font,Vector2(s.x*.5-133*u,59*u),objective,HORIZONTAL_ALIGNMENT_LEFT,-1,int(18*u),Color("f3efe5"))
-	draw_rect(Rect2(Vector2(20*u,s.y-48*u),Vector2(290*u,31*u)),Color(.012,.08,.12,.57))
-	draw_string(font,Vector2(34*u,s.y-28*u),"PALM AVENUE  |  THE COAST 98.4",HORIZONTAL_ALIGNMENT_LEFT,-1,int(15*u),Color("ebede1"))
-	if in_car:
-		var base:Vector2=Vector2(s.x*.5,s.y-75*u)
-		_circle_ui(base,49*u,Color(.05,.12,.16,.62),Color(.7,.94,.86,.42))
-		draw_string(font,base+Vector2(-29*u,5*u),str(speed),HORIZONTAL_ALIGNMENT_LEFT,-1,int(28*u),Color("f1fbf2"))
-		draw_string(font,base+Vector2(-21*u,22*u),"KM/H",HORIZONTAL_ALIGNMENT_LEFT,-1,int(10*u),Color("b2edce"))
-	if paused:
-		draw_rect(Rect2(Vector2.ZERO,s),Color(.015,.04,.07,.53))
-		draw_string(font,Vector2(s.x*.5-65*u,s.y*.5),"PAUSED",HORIZONTAL_ALIGNMENT_LEFT,-1,int(36*u),Color.WHITE)
-		draw_string(font,Vector2(s.x*.5-125*u,s.y*.5+42*u),"TAP II OR PRESS ESC TO RESUME",HORIZONTAL_ALIGNMENT_LEFT,-1,int(16*u),Color("bbd6d7"))
-		draw_string(font,Vector2(25*u,s.y-45*u),"3D models: Casual Man and Street Runner by vinish.dev - CC BY 4.0",HORIZONTAL_ALIGNMENT_LEFT,-1,int(13*u),Color("cbe0d7"))
-		draw_string(font,Vector2(25*u,s.y-25*u),"CC0 cars, buildings: mint.gg | CC0 surface materials: ambientCG.com",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("adc5bc"))
+	_draw_minimap(Vector2(112*u,111*u),84*u,u)
+	var base:Dictionary=buttons()
 
-func _circle_ui(p:Vector2,r:float,fill:Color,outline:Color)->void:
+	if not in_car:
+		var center:Vector2=Vector2(126*u,s.y-124*u)
+		_circle_ui(center,78*u,Color(.12,.15,.13,.25),Color(.95,.95,.89,.45),3*u)
+		_circle_ui(center+move_vector*66*u,30*u,Color(.58,.71,.73,.55),Color(.94,.96,.89,.52),3*u)
+
+	for key:String in base.keys():
+		var pos:Vector2=base[key]
+		var active:bool=_button_down(key)
+		var bgcolor:Color=Color(.20,.16,.12,.60) if not active else Color(.34,.58,.43,.82)
+		if key=="reverse" and reverse_selected:bgcolor=Color(.79,.49,.16,.78)
+		_circle_ui(pos,_radius(key),bgcolor,Color(.06,.07,.08,.86),4*u)
+		match key:
+			"turn_left":_draw_steer_arrow(pos,-1,u)
+			"turn_right":_draw_steer_arrow(pos,1,u)
+			"car_gas":_draw_pedal(pos,u,true)
+			"car_brake":_draw_pedal(pos,u,false)
+			"pause":_draw_center_text(pos,"II",19*u)
+			"interact":_draw_center_text(pos,"EXIT" if in_car else "CAR",16*u)
+			"camera":_draw_center_text(pos,"CAM",15*u)
+			"reverse":_draw_center_text(pos,"R",22*u)
+			"jump":_draw_center_text(pos,"JUMP",16*u)
+			"sprint":_draw_center_text(pos,"RUN",16*u)
+
+	var head_rect:=Rect2(Vector2(s.x*.5-174*u,12*u),Vector2(348*u,57*u))
+	draw_rect(head_rect,Color(.02,.075,.085,.68))
+	draw_string(font,head_rect.position+Vector2(13*u,22*u),"COASTLINE CITY HD / "+("DRIVING" if in_car else "ON FOOT"),HORIZONTAL_ALIGNMENT_LEFT,-1,int(15*u),Color("addfcb"))
+	draw_string(font,head_rect.position+Vector2(13*u,47*u),objective,HORIZONTAL_ALIGNMENT_LEFT,-1,int(17*u),Color("fffcf1"))
+	if in_car:
+		var meter:Vector2=Vector2(s.x*.5,s.y-93*u)
+		_circle_ui(meter,53*u,Color(.03,.08,.09,.66),Color(.80,.87,.79,.48),2*u)
+		draw_string(font,meter+Vector2(-36*u,6*u),str(speed),HORIZONTAL_ALIGNMENT_LEFT,-1,int(29*u),Color("fbfff5"))
+		draw_string(font,meter+Vector2(-24*u,27*u),"KM/H",HORIZONTAL_ALIGNMENT_LEFT,-1,int(11*u),Color("b3d2ca"))
+		draw_string(font,meter+Vector2(-7*u,-22*u),"R" if reverse_selected else "D",HORIZONTAL_ALIGNMENT_LEFT,-1,int(17*u),Color("f9b054") if reverse_selected else Color("b3e6b0"))
+	else:
+		var caption:Rect2=Rect2(Vector2(20*u,s.y-45*u),Vector2(255*u,30*u))
+		draw_rect(caption,Color(.02,.08,.09,.53))
+		draw_string(font,caption.position+Vector2(10*u,21*u),"PALM AVENUE | THE COAST",HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
+	if paused:_draw_settings(s,u,font)
+
+func _draw_settings(s:Vector2,u:float,font:Font)->void:
+	draw_rect(Rect2(Vector2.ZERO,s),Color(.02,.04,.05,.42) if customize_mode else Color(.02,.04,.05,.63))
+	var header:String="DRAG CONTROL BUTTONS" if customize_mode else "PAUSED — CONTROL SETTINGS"
+	draw_string(font,Vector2(s.x*.5-177*u,s.y*.5-35*u),header,HORIZONTAL_ALIGNMENT_LEFT,-1,int(25*u),Color("fbfbec"))
+	if customize_mode:
+		draw_string(font,Vector2(s.x*.5-220*u,s.y*.5-6*u),"MOVE LEFT / RIGHT, GAS AND BRAKE TO YOUR PREFERRED POSITIONS",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("d6e9dc"))
+	var left:Rect2=Rect2(Vector2(s.x*.5-210*u,s.y*.5+20*u),Vector2(190*u,50*u))
+	var right:Rect2=Rect2(Vector2(s.x*.5+20*u,s.y*.5+20*u),Vector2(190*u,50*u))
+	var bottom:Rect2=Rect2(Vector2(s.x*.5-90*u,s.y*.5+86*u),Vector2(180*u,48*u))
+	draw_rect(left,Color(.17,.41,.35,.95))
+	draw_rect(right,Color(.27,.30,.32,.95))
+	draw_rect(bottom,Color(.28,.37,.42,.93))
+	_draw_center_text(left.get_center(),"DONE" if customize_mode else "EDIT BUTTONS",17*u)
+	_draw_center_text(right.get_center(),"RESET DEFAULT",17*u)
+	_draw_center_text(bottom.get_center(),"RESUME GAME",16*u)
+	draw_string(font,Vector2(26*u,s.y-35*u),"Casual Man & Street Runner by vinish.dev (CC BY 4.0) | CC0 cars & buildings: mint.gg | PBR: ambientCG",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("bfcfc7"))
+
+func _draw_steer_arrow(p:Vector2,dir_:int,u:float)->void:
+	# White arrow shape with dark circular boundary, based on reference controls.
+	var arrow:=PackedVector2Array()
+	for point:Vector2 in [Vector2(-27,-12),Vector2(0,-12),Vector2(0,-26),Vector2(28,0),Vector2(0,26),Vector2(0,12),Vector2(-27,12)]:
+		arrow.append(p+Vector2(point.x*dir_,point.y)*u)
+	draw_colored_polygon(arrow,Color("fafaf3"))
+	draw_polyline(arrow,Color(.05,.08,.10,.85),2*u,true)
+
+func _draw_pedal(p:Vector2,u:float,accelerator:bool)->void:
+	var width_:float=33*u if accelerator else 47*u
+	var height_:float=64*u if accelerator else 43*u
+	var rect:=Rect2(p-Vector2(width_,height_)*.5,Vector2(width_,height_))
+	draw_rect(rect,Color("ecefeb"))
+	draw_rect(rect,Color("101514"),false,2*u)
+	if accelerator:
+		for j in range(4):
+			draw_circle(p+Vector2(0,(-21+j*14)*u),3.2*u,Color(.12,.17,.16,.87))
+	else:
+		for j in range(3):
+			draw_line(p+Vector2(-15*u,(-12+j*12)*u),p+Vector2(15*u,(-12+j*12)*u),Color(.15,.18,.19,.83),3*u)
+
+func _draw_center_text(p:Vector2,label:String,size_:float)->void:
+	var size_i:int=int(size_)
+	draw_string(ThemeDB.fallback_font,p+Vector2(-label.length()*size_*.29,size_*.35),label,HORIZONTAL_ALIGNMENT_LEFT,-1,size_i,Color("fafffa"))
+
+func _circle_ui(p:Vector2,r:float,fill:Color,outline:Color,width_:float)->void:
 	draw_circle(p,r,fill)
-	draw_arc(p,r,0,TAU,50,outline,2.5,true)
+	draw_arc(p,r,0,TAU,48,outline,width_,true)
+
 
 func _draw_minimap(center:Vector2,r:float,u:float)->void:
 	_circle_ui(center,r,Color("1a3039"),Color("9adebe"))
