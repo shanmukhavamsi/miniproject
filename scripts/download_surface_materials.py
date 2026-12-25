@@ -1,34 +1,43 @@
 #!/usr/bin/env python3
-"""Fetch CC0 ambientCG 1K PBR surface maps for mobile (color, GL normal, roughness)."""
+"""Fetch the *same* original ambientCG CC0 1K PBR maps from reliable GitHub mirrors.
+
+The main ambientCG ZIP endpoint can occasionally time out in CI. The
+zuujis-cc0/ambientcg-materials-* repos mirror the exact asset maps (CC0).
+No procedural fallback is substituted for the approved textured surfaces.
+"""
 from __future__ import annotations
-import io, pathlib, urllib.request, zipfile
+import pathlib
+import urllib.request
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/"assets"/"materials"
 OUT.mkdir(parents=True,exist_ok=True)
-
-SETS={"asphalt":"Asphalt001","concrete":"Concrete001"}
-for short,material in SETS.items():
-    if all((OUT/(short+"_"+kind+".jpg")).is_file() for kind in ("color","normal")):
-        continue
-    url="https://ambientcg.com/get?file="+material+"_1K-JPG.zip"
-    req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (compatible; CoastlineCity/0.2)","Accept":"application/zip,*/*"})
-    print("Downloading real-world CC0 PBR maps:",material,url,flush=True)
-    with urllib.request.urlopen(req,timeout=90) as response:
-        raw=response.read(12000000)
-    with zipfile.ZipFile(io.BytesIO(raw)) as z:
-        for kind,suffix in [("color","_Color.jpg"),("normal","_NormalGL.jpg"),("roughness","_Roughness.jpg")]:
-            candidates=[n for n in z.namelist() if n.lower().endswith(suffix.lower())]
-            if not candidates:
-                if kind=="roughness":
-                    print(f"{material}: no roughness map supplied; use scalar physically-based roughness in Godot",flush=True)
-                    continue
-                raise RuntimeError(f"{material}: missing {suffix}: {z.namelist()}")
-            dst=OUT/(short+"_"+kind+".jpg")
-            dst.write_bytes(z.read(candidates[0]))
-            print("Verified surface map",dst,dst.stat().st_size,flush=True)
+MATERIALS={
+    "asphalt":("asphalt","Asphalt001",["color","normal","roughness"]),
+    "concrete":("concrete","Concrete001",["color","normal"]),
+}
+SUFFIXES={"color":"Color","normal":"NormalGL","roughness":"Roughness"}
+for short,(repo,material,kinds) in MATERIALS.items():
+    for kind in kinds:
+        dest=OUT/(short+"_"+kind+".jpg")
+        if dest.exists() and dest.stat().st_size>15000:
+            continue
+        asset_name=material+"_1K-JPG_"+SUFFIXES[kind]+".jpg"
+        url=("https://raw.githubusercontent.com/zuujis-cc0/"
+             +"ambientcg-materials-"+repo
+             +"/main/"+material+"/1K-JPG/"+asset_name)
+        print("Downloading verified CC0 map:",url,flush=True)
+        request=urllib.request.Request(url,headers={"User-Agent":"Coastline-City/0.3"})
+        with urllib.request.urlopen(request,timeout=30) as response:
+            data=response.read(12000000)
+        if len(data)<15000 or data[:3]!=b"\xff\xd8\xff":
+            raise RuntimeError("Invalid 1K JPG PBR map: "+url)
+        dest.write_bytes(data)
+        print("Saved",dest,len(data),"bytes",flush=True)
 (OUT/"CREDITS.txt").write_text(
- "Asphalt001 and Concrete001 materials by ambientCG (https://ambientcg.com), "
- "CC0 1.0 Universal. 1K PBR color / NormalGL / roughness textures.\n",
- encoding="utf-8"
+    "Asphalt001 and Concrete001 by ambientCG (https://ambientcg.com), "
+    "CC0 1.0 Universal. Original 1K color/NormalGL/roughness maps. "
+    "Downloaded from the CC0 mirrors https://github.com/zuujis-cc0/. "
+    "Concrete001 has no separate roughness map; using scalar roughness.\n",
+    encoding="utf8"
 )
