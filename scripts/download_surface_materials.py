@@ -9,7 +9,7 @@ OUT.mkdir(parents=True,exist_ok=True)
 
 SETS={"asphalt":"Asphalt001","concrete":"Concrete001"}
 for short,material in SETS.items():
-    if all((OUT/(short+"_"+kind+".jpg")).is_file() for kind in ("color","normal","roughness")):
+    if all((OUT/(short+"_"+kind+".jpg")).is_file() for kind in ("color","normal")):
         continue
     url="https://ambientcg.com/get?file="+material+"_1K-JPG.zip"
     req=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 (compatible; CoastlineCity/0.2)","Accept":"application/zip,*/*"})
@@ -20,6 +20,9 @@ for short,material in SETS.items():
         for kind,suffix in [("color","_Color.jpg"),("normal","_NormalGL.jpg"),("roughness","_Roughness.jpg")]:
             candidates=[n for n in z.namelist() if n.lower().endswith(suffix.lower())]
             if not candidates:
+                if kind=="roughness":
+                    print(f"{material}: no roughness map supplied; use scalar physically-based roughness in Godot",flush=True)
+                    continue
                 raise RuntimeError(f"{material}: missing {suffix}: {z.namelist()}")
             dst=OUT/(short+"_"+kind+".jpg")
             dst.write_bytes(z.read(candidates[0]))
