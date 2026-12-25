@@ -6,9 +6,8 @@ var travel_axis:int=0
 var direction_:int=1
 
 func _ready()->void:
-	var paints:Array=[Color("43667a"),Color("b5b7b5"),Color("aa4a3a"),Color("4a6654"),Color("a5a17e")]
-	var idx:int=int(absf(position.x*17+position.z*23))%paints.size()
-	CityArt.make_car(self,CityArt.material(paints[idx],.26,.35),CityArt.material(Color("2d424a"),.08,.2),CityArt.material(Color("202628")),CityArt.material(Color("c1c8cb"),.15,.65),CityArt.material(Color("fff4da"),.1,0,true))
+	var asset_path:String=HighDetail.BLACK if int(absf(position.x*17+position.z*23))%2==0 else HighDetail.GREEN
+	HighDetail.add_car(self,asset_path)
 
 func _process(delta:float)->void:
 	if travel_axis==0:
