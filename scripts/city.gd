@@ -16,9 +16,9 @@ func _ready()->void:
 	_build_world()
 
 func _prepare_mats()->void:
-	mats["road"]=CityArt.material(Color("53616a"))
-	mats["pavement"]=CityArt.material(Color("d0cdc3"))
-	mats["sand"]=CityArt.material(Color("c6a673"))
+	mats["road"]=_pbr_ground("asphalt",Color("8d8c85"),.28)
+	mats["pavement"]=_pbr_ground("concrete",Color("c4c2bd"),.52)
+	mats["sand"]=CityArt.material(Color("b6aa91"),.92)
 	mats["grass"]=CityArt.material(Color("58966d"))
 	mats["line"]=CityArt.material(Color("faf8e7"),.9)
 	mats["yellow"]=CityArt.material(Color("f9d35e"))
@@ -41,6 +41,19 @@ func _prepare_mats()->void:
 	mats["accent"]=CityArt.material(Color("e4b96e"),.45)
 	mats["verge"]=CityArt.material(Color("c8c9be"))
 	mats["green_glow"]=CityArt.material(Color("59dfad"),.35,0,true)
+
+func _pbr_ground(kind:String,tint:Color,tiling:float)->StandardMaterial3D:
+	var m:StandardMaterial3D=CityArt.material(tint,.92)
+	var path:String="res://assets/materials/"+kind+"_"
+	m.albedo_texture=load(path+"color.jpg")
+	m.normal_enabled=true
+	m.normal_texture=load(path+"normal.jpg")
+	m.normal_scale=.55
+	m.roughness_texture=load(path+"roughness.jpg")
+	m.uv1_triplanar=true
+	m.uv1_world_triplanar=true
+	m.uv1_scale=Vector3(tiling,tiling,tiling)
+	return m
 
 func _build_world()->void:
 	CityArt.mesh_box(self,Vector3(0,-.34,0),Vector3(440,.62,440),mats["sand"])
@@ -102,8 +115,18 @@ func _block(cx:float,cz:float,i:int,j:int)->void:
 func _building(parent:Node3D,base:Vector3,ht:float,variant:int)->void:
 	var building:=Node3D.new()
 	building.position=base
-	building.name="Building_%02d"%variant
+	building.name="RealArchitecturalBlock_%02d"%variant
 	parent.add_child(building)
+	var real_path:String=HighDetail.CORNER_BUILDING if variant%2==0 else HighDetail.CITY_BUILDING
+	var real_height:float=minf(ht,28.0)
+	HighDetail.add_building(building,real_path,real_height)
+	CityArt.add_collision(building,Vector3(0,real_height*.5,0),Vector3(17.8,real_height,17.8))
+	# Small additional street furniture is authored at game scale.
+	for side in [-1.0,1.0]:
+		CityArt.mesh_box(building,Vector3(side*10.0,.58,-9.9),Vector3(1.25,.72,1.25),mats["cream"])
+		CityArt.mesh_sphere(building,Vector3(side*10.0,1.15,-9.9),Vector3(1.3,1.4,1.3),mats["leaf"])
+	CityArt.mesh_box(building,Vector3(0,.23,-10.6),Vector3(4,.09,1.7),mats["pavement"])
+	return
 	var palette:Array=[mats["concrete"],mats["white"],mats["cream"],mats["teal"],mats["brick"],mats["blue"],mats["brown"],mats["dark"]]
 	var wall:Material=palette[variant%palette.size()]
 	CityArt.mesh_box(building,Vector3(0,ht/2,0),Vector3(22,ht,22),wall)
