@@ -8,6 +8,8 @@ var hud:CityHUD
 var yaw:float=0.0
 var pitch:float=0.1
 var elapsed:float=0.0
+var camera_near:bool=false
+var car_manual_orbit_timer:float=0.0
 
 func _ready() -> void:
 	_add_environment()
@@ -98,7 +100,10 @@ func _physics_process(delta:float) -> void:
 	var look_delta:Vector2=hud.take_look_delta()
 	yaw -= look_delta.x * .0046
 	pitch=clampf(pitch+look_delta.y*.0032,-.35,.6)
-	var movement:Vector2=hud.get_move_vector()
+	if main_car.driven and absf(look_delta.x)>1.0:
+		car_manual_orbit_timer=2.3
+	if hud.take_camera_toggle():
+		camera_near=not camera_near
 	var interact:bool=hud.take_interact()
 	if interact:
 		if main_car.driven:
@@ -106,17 +111,29 @@ func _physics_process(delta:float) -> void:
 			var exit_position:Vector3=main_car.global_position+main_car.global_transform.basis.x*3.0
 			player.leave_vehicle(exit_position)
 			hud.in_car=false
+			hud.reverse_selected=false
 			hud.objective="EXPLORE THE NEIGHBORHOOD"
 		elif player.global_position.distance_to(main_car.global_position)<7.3:
 			player.enter_vehicle()
 			main_car.driven=true
 			hud.in_car=true
+			hud.reverse_selected=false
+			yaw=main_car.rotation.y
+			car_manual_orbit_timer=0.0
 			hud.objective="DRIVE THROUGH PALM AVENUE"
+	if main_car.driven and hud.take_reverse_toggle():
+		if absf(main_car.speed)<0.8:
+			hud.reverse_selected=not hud.reverse_selected
+			hud.objective="REVERSE ENGAGED — PRESS GAS" if hud.reverse_selected else "DRIVE ENGAGED — PRESS GAS"
+		else:
+			hud.objective="STOP BEFORE SELECTING REVERSE"
+	var movement:Vector2=hud.get_move_vector()
 	if main_car.driven:
-		main_car.tick_drive(delta,movement,hud.brake_held or Input.is_action_pressed("jump"))
+		main_car.tick_drive(delta,movement,hud.brake_held)
 		player.global_position=main_car.global_position+Vector3(0,.5,0)
-		if absf(main_car.speed)>1.0:
-			yaw=lerp_angle(yaw,main_car.rotation.y,delta*.4)
+		car_manual_orbit_timer=maxf(0.0,car_manual_orbit_timer-delta)
+		if car_manual_orbit_timer<=0.0:
+			yaw=lerp_angle(yaw,main_car.rotation.y,clampf(delta*5.1,0.0,1.0))
 	else:
 		main_car.tick_drive(delta,Vector2.ZERO,false)
 		player.tick_motion(delta,movement,yaw,hud.sprint_held or Input.is_action_pressed("sprint"),hud.take_jump())
@@ -126,8 +143,8 @@ func _physics_process(delta:float) -> void:
 			hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
 	var target_pos:Vector3=main_car.global_position if main_car.driven else player.global_position
 	var forward:Vector3=Vector3(sin(yaw),0,-cos(yaw))
-	var distance_:float=8.9 if main_car.driven else 5.8
-	var lift:float=4.1 if main_car.driven else 3.5
+	var distance_:float=(6.1 if camera_near else 9.0) if main_car.driven else 5.8
+	var lift:float=(3.25 if camera_near else 4.1) if main_car.driven else 3.5
 	var cam_target:Vector3=target_pos-forward*distance_+Vector3.UP*(lift+pitch*4.0)
 	camera.global_position=camera.global_position.lerp(cam_target,clampf(delta*6.2,0,1))
 	camera.look_at(target_pos+Vector3.UP*(1.0 if main_car.driven else 1.45),Vector3.UP)
