@@ -16,9 +16,15 @@ func _ready()->void:
 	_build_world()
 
 func _prepare_mats()->void:
-	mats["road"]=CityArt.material(Color("53616a"))
-	mats["pavement"]=CityArt.material(Color("d0cdc3"))
-	mats["sand"]=CityArt.material(Color("c6a673"))
+	var asphalt:StandardMaterial3D=CityArt.material(Color("7d7c7a"),.96)
+	if ResourceLoader.exists("res://assets/asphalt_color.jpg"):
+		asphalt.albedo_texture=load("res://assets/asphalt_color.jpg")
+		asphalt.uv1_triplanar=true
+		asphalt.uv1_world_triplanar=true
+		asphalt.uv1_scale=Vector3(.34,.34,.34)
+	mats["road"]=asphalt
+	mats["pavement"]=CityArt.material(Color("a9a9a3"),.91)
+	mats["sand"]=CityArt.material(Color("bdac8f"))
 	mats["grass"]=CityArt.material(Color("58966d"))
 	mats["line"]=CityArt.material(Color("faf8e7"),.9)
 	mats["yellow"]=CityArt.material(Color("f9d35e"))
@@ -104,6 +110,24 @@ func _building(parent:Node3D,base:Vector3,ht:float,variant:int)->void:
 	building.position=base
 	building.name="Building_%02d"%variant
 	parent.add_child(building)
+	# Actual textured architectural meshes in alternate lots, not just box primitives.
+	if variant%2==0:
+		var asset_path:String="res://assets/city_building.glb" if variant%4==0 else "res://assets/corner_building.glb"
+		var detailed_scene:PackedScene=load(asset_path) as PackedScene
+		if detailed_scene!=null:
+			var architecture:Node3D=detailed_scene.instantiate() as Node3D
+			architecture.name="PBR_Architectural_Facade"
+			architecture.scale=Vector3.ONE*12.8
+			architecture.position=Vector3(0,.08,0)
+			architecture.rotation.y=float(variant%4)*PI*.5
+			building.add_child(architecture)
+			CityArt.add_collision(building,Vector3(0,12,0),Vector3(18,24,18))
+			# Street-level dressing around the actual GLB building.
+			for side in [-1.0,1.0]:
+				CityArt.mesh_box(building,Vector3(side*9.1,.5,-10.0),Vector3(1.15,.68,1.15),mats["cream"])
+				CityArt.mesh_sphere(building,Vector3(side*9.1,1.14,-10.0),Vector3(1.25,1.55,1.25),mats["leaf"])
+			CityArt.mesh_box(building,Vector3(0,.3,-9.7),Vector3(4.0,.1,1.7),mats["verge"])
+			return
 	var palette:Array=[mats["concrete"],mats["white"],mats["cream"],mats["teal"],mats["brick"],mats["blue"],mats["brown"],mats["dark"]]
 	var wall:Material=palette[variant%palette.size()]
 	CityArt.mesh_box(building,Vector3(0,ht/2,0),Vector3(22,ht,22),wall)
