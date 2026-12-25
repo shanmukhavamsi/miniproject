@@ -40,6 +40,12 @@ jobs:
         run: |
           set -euxo pipefail
           python3 scripts/download_approved_assets.py
+      - name: Rig four spinning wheels from each original PBR sedan
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/prepare_animated_vehicles.py
+          ls -lh assets/*wheels.glb
       - name: Fetch CC0 realistic PBR road and pavement materials
         shell: bash
         run: |
@@ -84,6 +90,16 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           "$GODOT" --headless --editor --path . --import --quit 2>&1 | tee /tmp/coast-import.log
           if grep -Ei 'SCRIPT ERROR|Parse Error|ERROR:.*(Could not|Parser)' /tmp/coast-import.log; then
+            exit 1
+          fi
+      - name: Verify four working wheels and looping run animations in Godot
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          "$GODOT" --headless --path . --script res://scripts/qa_wheels_and_running.gd 2>&1 | tee /tmp/coast-qa.log
+          if ! grep -q 'QA PASSED: vehicles and human locomotion' /tmp/coast-qa.log; then
+            echo "QA did not confirm animations and wheels"
             exit 1
           fi
       - name: Runtime smoke test of 3D scene initialization
