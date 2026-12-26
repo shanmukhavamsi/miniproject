@@ -75,6 +75,8 @@ jobs:
           python3 -m pip install --break-system-packages --quiet pillow numpy
           python3 scripts/prepare_vehicle_paints.py
           python3 scripts/generate_vehicle_audio.py
+          python3 scripts/generate_driving_radio.py
+          test -s assets/driving_radio/coastline_afterglow.wav
           test "$(find assets/vehicle_audio -name '*.wav' | wc -l)" -eq 30
           test "$(find assets/vehicle_paints -name '*.jpg' | wc -l)" -eq 90
           # Unused raw originals are not packaged into the APK. The runtime
@@ -145,6 +147,20 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 75 "$GODOT" --headless --path . --script res://scripts/qa_vehicle_audio.gd 2>&1 | tee /tmp/coast-engine-audio.log
           grep -q 'VEHICLE AUDIO RUNTIME QA PASSED' /tmp/coast-engine-audio.log
+      - name: Validate driving-radio transitions and engine muting
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 75 "$GODOT" --headless --path . --script res://scripts/qa_driving_radio.gd 2>&1 | tee /tmp/coast-driving-radio.log
+          grep -q 'DRIVING RADIO QA PASSED' /tmp/coast-driving-radio.log
+      - name: Verify all vehicle rider and driver skeletal poses
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 100 "$GODOT" --headless --path . --script res://scripts/qa_driver_poses.gd 2>&1 | tee /tmp/coast-driver-poses.log
+          grep -q 'DRIVER POSE QA PASSED' /tmp/coast-driver-poses.log
       - name: Verify brake-hold reverse and forward accelerator
         shell: bash
         run: |

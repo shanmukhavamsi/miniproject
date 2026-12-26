@@ -104,6 +104,18 @@ func _test()->void:
 		HighDetail.animate_wheels(car.wheel_rig,car.wheel_radius()*1.08,.45,.2,car.wheel_radius())
 		var turned:Image=await _frame()
 		turned.save_png(directory+"/"+key+"_wheels_turned.png")
+		# Render the real occupant on every model, with enough framing for the rider.
+		car.occupy_with_npc()
+		var aim_y:float=car.vehicle_height()*.55 if not car.is_bike() else 1.12
+		camera.position=Vector3(-length_*1.05,maxf(1.7,car.vehicle_height()*.85),-length_*.58)
+		camera.look_at(Vector3(0,aim_y,0),Vector3.UP)
+		var seated_front:Image=await _frame()
+		seated_front.save_png(directory+"/"+key+"_driver_front.png")
+		if car.is_bike():
+			camera.position=Vector3(length_*1.15,1.55,length_*.30)
+			camera.look_at(Vector3(0,aim_y,0),Vector3.UP)
+			var seated_side:Image=await _frame()
+			seated_side.save_png(directory+"/"+key+"_rider_side.png")
 		print("VEHICLE VISUAL RENDER ",key)
 		car.queue_free()
 		await process_frame

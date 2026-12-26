@@ -84,7 +84,7 @@ func _make_cabin_detail()->void:
 	var mat:=StandardMaterial3D.new()
 	mat.albedo_color=Color("29313b")
 	mat.roughness=.83
-	CityArt.mesh_box(cabin_detail,Vector3(0,-.08,0),Vector3(.46,.14,.44),mat)
+	CityArt.mesh_box(cabin_detail,Vector3(0,-.16,0),Vector3(.46,.14,.44),mat)
 	CityArt.mesh_box(cabin_detail,Vector3(0,.20,.24),Vector3(.46,.53,.12),mat)
 	CityArt.mesh_box(cabin_detail,Vector3(0,-.42,-.15),Vector3(.52,.055,.78),mat)
 	cabin_detail.visible=false
@@ -155,11 +155,47 @@ func driver_door_stand()->Vector3:
 		p.z=to_local(driver_door.global_position).z+vehicle_length()*(.08 if kind()=="bus" else .12)
 	return global_transform*p
 
+# Landmarks measured from the four approved CC0 mesh coordinate plots:
+# source +Z points toward the front; imported visual rotation maps it to -Z.
+# Saddle point is surface; wrist/ankle use real grip/peg center with anatomy offset.
+const BIKE_SEATING:Dictionary={
+	"blue_sport_bike_motorcycle":{"saddle":Vector3(0,.215,-.29),"grip":Vector3(.35,.40,.40),"peg":Vector3(.22,-.27,-.25),"lean":.80},
+	"black_cruiser_motorcycle":{"saddle":Vector3(0,.055,-.33),"grip":Vector3(.36,.40,.18),"peg":Vector3(.27,-.32,.04),"lean":.28},
+	"cafe_racer_motorcycle":{"saddle":Vector3(0,.18,-.29),"grip":Vector3(.36,.48,.35),"peg":Vector3(.20,-.28,-.18),"lean":.75},
+	"blue_motocross_bike":{"saddle":Vector3(0,.34,-.19),"grip":Vector3(.35,.62,.18),"peg":Vector3(.20,-.10,-.10),"lean":.30},
+}
+
+func driver_body_scale()->float:
+	if is_bike():return 1.0
+	return .85 if kind()=="car" and vehicle_height()<1.75 else .95
+
+func driver_torso_lean()->float:
+	if is_bike():return float(BIKE_SEATING[vehicle_key]["lean"])
+	return .04 if kind()=="bus" else -.10
+
 func driver_seat_pos()->Vector3:
-	var pos:Vector3=Vector3(-vehicle_width()*.27,maxf(.57,vehicle_height()*.43),-vehicle_length()*.08)
-	if is_bike():pos=Vector3(0,.83,0)
-	if kind()=="bus":pos=Vector3(-vehicle_width()*.27,vehicle_height()*.42,-vehicle_length()*.33)
-	return global_transform*pos
+	if is_bike():
+		var saddle:Vector3=BIKE_SEATING[vehicle_key]["saddle"]
+		return visual.to_global(saddle)+body.global_basis.y.normalized()*.10
+	var pos:=Vector3(-vehicle_width()*.255,maxf(.42,vehicle_height()*.32),-vehicle_length()*.055)
+	if kind()=="bus":pos=Vector3(-vehicle_width()*.27,vehicle_height()*.36,-vehicle_length()*.33)
+	return body.to_global(pos)
+
+func driver_wrist_target(side:float)->Vector3:
+	if is_bike():
+		var grip:Vector3=BIKE_SEATING[vehicle_key]["grip"]
+		grip.x*=-side
+		return visual.to_global(grip)+body.global_basis.z.normalized()*.055+body.global_basis.y.normalized()*.025
+	var local:Vector3=body.to_local(driver_seat_pos())
+	return body.to_global(local+Vector3(side*.178,.30,-.45))
+
+func driver_ankle_target(side:float)->Vector3:
+	if is_bike():
+		var peg:Vector3=BIKE_SEATING[vehicle_key]["peg"]
+		peg.x*=-side
+		return visual.to_global(peg)+body.global_basis.y.normalized()*.075+body.global_basis.z.normalized()*.04
+	var local:Vector3=body.to_local(driver_seat_pos())
+	return body.to_global(Vector3(local.x+side*.13,maxf(.11,local.y-.42),local.z-.44))
 
 func driver_exit_pos()->Vector3:
 	if not is_bike():return driver_door_stand()-global_transform.basis.x*.65
@@ -280,7 +316,7 @@ func occupy_with_npc()->void:
 	if is_instance_valid(npc_driver):return
 	npc_driver=VehicleOccupant.new()
 	add_child(npc_driver)
-	npc_driver.position=to_local(driver_seated_root())
+	npc_driver.sit_in(self)
 
 func has_npc_driver()->bool:
 	return is_instance_valid(npc_driver)
@@ -316,4 +352,4 @@ func finish_boarding()->void:
 	driven=true
 
 func driver_seated_root()->Vector3:
-	return driver_seat_pos()-Vector3(0,.45 if is_bike() else .77,0)
+	return driver_seat_pos()

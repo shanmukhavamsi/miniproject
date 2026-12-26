@@ -12,6 +12,7 @@ var elapsed:float=0.0
 var camera_near:bool=false
 var car_manual_orbit_timer:float=0.0
 var car_actions:CarActionController
+var driving_radio:DrivingRadio
 
 func _ready() -> void:
 	_add_environment()
@@ -40,6 +41,9 @@ func _ready() -> void:
 	add_child(overlay)
 	hud=CityHUD.new()
 	overlay.add_child(hud)
+	driving_radio=DrivingRadio.new()
+	driving_radio.name="DrivingRadio"
+	add_child(driving_radio)
 	car_actions=CarActionController.new()
 	car_actions.name="CarEntryExitActions"
 	add_child(car_actions)
@@ -172,8 +176,9 @@ func _on_player_attack_impact(kind:String)->void:
 
 func _physics_process(delta:float) -> void:
 	if hud==null or car_actions==null:return
+	var mute_engines:bool=driving_radio.update_mode(main_car.driven,hud.paused)
 	for car:CityVehicle in fleet:
-		if is_instance_valid(car) and car.engine_audio!=null:car.engine_audio.set_audio_paused(hud.paused)
+		if is_instance_valid(car) and car.engine_audio!=null:car.engine_audio.set_audio_paused(mute_engines)
 	if hud.paused:return
 	elapsed+=delta
 	var look_delta:Vector2=hud.take_look_delta()
@@ -223,7 +228,7 @@ func _physics_process(delta:float) -> void:
 		hud.reverse_selected=main_car.speed<-.08 or main_car.brake_reverse_ready()
 		player.global_position=main_car.driver_seated_root()
 		player.visible=true
-		player.model.global_rotation.y=main_car.global_rotation.y
+		player.model.global_basis=main_car.body.global_basis
 		car_manual_orbit_timer=maxf(0.0,car_manual_orbit_timer-delta)
 		if car_manual_orbit_timer<=0.0:
 			yaw=lerp_angle(yaw,main_car.rotation.y,clampf(delta*5.1,0,1))

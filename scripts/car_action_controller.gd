@@ -112,7 +112,7 @@ func _process_enter(delta:float)->void:
 			player.global_position=phase_start.lerp(car.driver_seated_root(),t)
 			if t>=1.0:
 				player.model.global_rotation.y=car.global_rotation.y
-				player.enter_vehicle()
+				player.enter_vehicle(car)
 				car.set_driver_door_open(false)
 				_enter_phase("close")
 		"close":
@@ -126,13 +126,13 @@ func _process_exit(delta:float)->void:
 	match phase:
 		"open":
 			if car.is_door_open() and phase_clock>=1.05:
-				player.emerge_from_vehicle(car.driver_seated_root())
 				phase_start=player.global_position
 				_enter_phase("out")
 		"out":
 			var t:float=smoothstep(0,1,clampf(phase_clock/.93,0,1))
-			player.global_position=phase_start.lerp(car.driver_exit_pos(),t)
+			player.global_position=phase_start.lerp(car.driver_exit_pos()+Vector3.UP*.91,t)
 			if t>=1:
+				player.emerge_from_vehicle(car.driver_exit_pos())
 				player.finish_exit()
 				car.set_driver_door_open(false)
 				_enter_phase("close")
