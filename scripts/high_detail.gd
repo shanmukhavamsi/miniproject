@@ -78,7 +78,9 @@ static func paint_vehicle(visual:Node3D,key:String,color:String)->void:
 # normals, geometry and the approved textures remain unchanged.
 static func fleet_wheel_nodes(visual:Node3D,kind:String)->Dictionary:
 	var nodes:Dictionary={}
-	var names:Array[String]=["Wheel_F","Wheel_R"] if kind=="bike" else ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]
+	var names:Array[String]=["Wheel_F","Wheel_R"]
+	if kind!="bike":
+		names=["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]
 	for name:String in names:
 		var pivot:Node3D=visual.find_child(name,true,false) as Node3D
 		var rolling:Node3D=visual.find_child(name+"_Roll",true,false) as Node3D
