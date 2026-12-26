@@ -19,75 +19,10 @@ def split(source:pathlib.Path)->None:
     pr=doc["meshes"][0]["primitives"][0]
     P=accessor_values(doc,blob,pr["attributes"]["POSITION"])
     indices=[x[0] for x in accessor_values(doc,blob,pr["indices"])]
-    parent=list(range(len(P)))
-    rank=[0]*len(P)
-    def root(i):
-        while parent[i]!=i:
-            parent[i]=parent[parent[i]]
-            i=parent[i]
-        return i
-    def union(a,b):
-        a,b=root(a),root(b)
-        if a==b:return
-        if rank[a]<rank[b]:a,b=b,a
-        parent[b]=a
-        if rank[a]==rank[b]:rank[a]+=1
-    for k in range(0,len(indices),3):
-        a,b,c=indices[k:k+3]
-        union(a,b)
-        union(b,c)
-    components={}
-    for k in range(0,len(indices),3):
-        tri=indices[k:k+3]
-        id=root(tri[0])
-        if id not in components:
-            components[id]={"tri":0,"min":list(P[tri[0]]),"max":list(P[tri[0]])}
-        v=components[id]
-        v["tri"]+=1
-        for i in tri:
-            xyz=P[i]
-            for axis in range(3):
-                v["min"][axis]=min(v["min"][axis],xyz[axis])
-                v["max"][axis]=max(v["max"][axis],xyz[axis])
-    max_x=max(max(abs(c["min"][0]),abs(c["max"][0])) for c in components.values())
-    min_y=min(c["min"][1] for c in components.values())
-    wheels={}
-    if source.stem in BIKES:
-        for suffix,front in [("F",1),("R",-1)]:
-            wheels["Wheel_"+suffix]={
-                id for id,c in components.items()
-                if min(c["min"][2]*front,c["max"][2]*front)>.28
-                and max(c["min"][2]*front,c["max"][2]*front)<.99
-                and c["min"][0]>-max_x*.60 and c["max"][0]<max_x*.60
-                and c["min"][1]>min_y-.025 and c["max"][1]<min_y+.74
-            }
-    else:
-        for side_code,side in (("L",-1),("R",1)):
-            for f_code,f in (("F",1),("R",-1)):
-                wheels["Wheel_"+f_code+side_code]={
-                    id for id,c in components.items()
-                    if min(c["min"][0]*side,c["max"][0]*side)>max_x-.21
-                    and min(c["min"][2]*f,c["max"][2]*f)>.25
-                    and max(c["min"][2]*f,c["max"][2]*f)<.82
-                    and c["min"][1]>min_y-.03 and c["max"][1]<min_y+.45
-                }
-    group={"Body":[]}
-    group.update({name:[] for name in wheels})
-    for k in range(0,len(indices),3):
-        tri=indices[k:k+3]
-        part=root(tri[0])
-        bucket="Body"
-        for name,ids in wheels.items():
-            if part in ids:
-                bucket=name
-                break
-        group[bucket].extend(tri)
-    assert sum(len(ids) for ids in group.values())==len(indices)
-    for name in wheels:
-        count=len(group[name])//3
-        print(source.name,name,count,"triangles",flush=True)
-        if count<MIN_TRI:raise RuntimeError("Missing rotating wheel geometry "+source.name+": "+name)
-    if len(group["Body"])//3<2000:raise RuntimeError("Body lost geometry: "+source.name)
+    from wheel_geometry import partition
+    group,centers=partition(source.stem,P,indices)
+    wheels={name:None for name in centers}
+    assert len(group["Body"])//3>=2000
 
     meshes=[]
     scene=doc["scenes"][doc.get("scene",0)]
@@ -110,11 +45,7 @@ def split(source:pathlib.Path)->None:
     doc["nodes"][0]["mesh"]=0
     doc["nodes"][0]["name"]="VehicleBody"
     for idx,(name,ids) in enumerate(wheels.items(),1):
-        xs=[components[id] for id in ids]
-        center=[
-           (min(v["min"][ax] for v in xs)+max(v["max"][ax] for v in xs))*.5
-           for ax in range(3)
-        ]
+        center=centers[name]
         pivot=len(doc["nodes"])
         doc["nodes"].append({"name":name,"translation":center,"children":[pivot+1]})
         doc["nodes"].append({"name":name+"_Roll","children":[pivot+2]})

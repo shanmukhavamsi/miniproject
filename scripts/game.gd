@@ -24,7 +24,7 @@ func _ready() -> void:
 	main_car=CityVehicle.new()
 	main_car.configure_vehicle("green_sedan","original")
 	main_car.position=city.car_spawn
-	main_car.rotation.y=-.12
+	main_car.rotation.y=-PI*.5
 	add_child(main_car)
 	fleet.append(main_car)
 	_spawn_approved_vehicle_fleet()
@@ -90,53 +90,40 @@ func _spawn_people_and_traffic() -> void:
 		else:
 			npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
 		add_child(npc)
-	var ai_models:Array[String]=["black_crossover_suv","yellow_taxi_cab","black_suv","green_sedan","blue_pickup_truck","black_sedan","silver_sedan_car","city_transit_bus","coach_tour_bus","luxury_sleeper_bus"]
-	for i in range(10):
+	# Every approved model occurs in real moving traffic. Checkerboard loops
+	# keep turning routes separated and provide two groups of equally spaced
+	# vehicles on each loop, rather than rows of stationary showroom cars.
+	var specs:Array[Dictionary]=VehicleCatalog.all_specs()
+	var loop_centers:Array[Vector3]=[]
+	for row in range(-2,2):
+		for col in range(-2,2):
+			if (row+col)%2!=0:continue
+			loop_centers.append(Vector3((float(row)+.5)*CoastCity.PITCH,0,(float(col)+.5)*CoastCity.PITCH))
+	for i in range(specs.size()):
 		var npc_car:=CityTraffic.new()
-		npc_car.vehicle_key=ai_models[i]
-		npc_car.paint_key=VehicleCatalog.COLOR_KEYS[(i+1)%VehicleCatalog.COLOR_KEYS.size()]
-		var line:int=i%5 - 2
-		var point:float=-174 + fposmod(float(i*21),344.0)
-		if i%2==0:
-			npc_car.travel_axis=0
-			npc_car.position=Vector3(float(line)*78+(-3.8 if i%4==0 else 3.8),0,point)
-			npc_car.direction_=1 if i%4==0 else -1
-			npc_car.rotation.y=PI if npc_car.direction_==1 else 0
-		else:
-			npc_car.travel_axis=1
-			npc_car.position=Vector3(point,0,float(line)*78+(-3.8 if i%4==1 else 3.8))
-			npc_car.direction_=1 if i%4==1 else -1
-			npc_car.rotation.y=-PI*.5 if npc_car.direction_==1 else PI*.5
+		npc_car.configure_vehicle(str(specs[i]["key"]),VehicleCatalog.COLOR_KEYS[(i+1)%VehicleCatalog.COLOR_KEYS.size()])
+		# Opposite positions per loop; pairing long buses with long buses
+		# or slower traffic avoids initially filling the same junction.
+		var loop_index:int=i%loop_centers.size()
+		var progress:float=12.0+float(loop_index%4)*CityTraffic.QUARTER
+		if i>=loop_centers.size():progress+=CityTraffic.LOOP_LENGTH*.5
+		npc_car.configure_loop(loop_centers[loop_index],progress)
 		add_child(npc_car)
 		fleet.append(npc_car)
 
 
 func _spawn_approved_vehicle_fleet()->void:
-	# One parked, solid model of every approved vehicle is visible in-world.
-	# Parked models are spaced along the east/west road; large buses are
-	# given extra clearance so their colliders don't overlap.
-	var keys:Array[String]=[
-		"black_sedan","silver_sedan_car","black_suv","black_crossover_suv",
-		"blue_pickup_truck","yellow_taxi_cab","blue_sport_bike_motorcycle",
-		"black_cruiser_motorcycle","cafe_racer_motorcycle","blue_motocross_bike",
-		"city_transit_bus","indian_state_transport_bus","coach_tour_bus",
-		"luxury_sleeper_bus"
-	]
-	var sites:Array[Vector3]=[
-		Vector3(-18,0,-5.4),Vector3(-34,0,-5.4),Vector3(-49,0,-5.4),
-		Vector3(-64,0,-5.4),Vector3(-86,0,-5.4),Vector3(-102,0,-5.4),
-		Vector3(27,0,5.5),Vector3(40,0,5.5),Vector3(53,0,5.5),
-		Vector3(65,0,5.5),Vector3(97,0,4.5),Vector3(115,0,4.5),
-		Vector3(135,0,4.5),Vector3(155,0,4.5)
-	]
+	# A few usable vehicles in dedicated painted bays, never on moving lanes.
+	var keys:Array[String]=["black_sedan","blue_sport_bike_motorcycle"]
+	var sites:Array[Vector3]=[Vector3(-20,.18,-24),Vector3(-20,.18,-32)]
 	for i in range(keys.size()):
 		var parked:=CityVehicle.new()
-		var paint:String=VehicleCatalog.COLOR_KEYS[(i%6)+1]
-		parked.configure_vehicle(keys[i],paint)
+		parked.configure_vehicle(keys[i],VehicleCatalog.COLOR_KEYS[i+1])
 		parked.position=sites[i]
-		parked.rotation.y=PI*.5
+		parked.rotation.y=-PI*.5
 		add_child(parked)
 		fleet.append(parked)
+
 
 func _closest_approved_vehicle(max_distance:float)->CityVehicle:
 	var nearest:CityVehicle=null
@@ -260,8 +247,15 @@ func _physics_process(delta:float) -> void:
 	var distance_:float=(6.1 if camera_near else 9.0) if main_car.driven else 5.8
 	var lift:float=(3.25 if camera_near else 4.1) if main_car.driven else 3.5
 	var cam_target:Vector3=target_pos-forward*distance_+Vector3.UP*(lift+pitch*4.0)
+	var look_target:Vector3=target_pos+Vector3.UP*(1.0 if main_car.driven else 1.45)
+	if car_actions.busy() and car_actions.phase not in ["wait_stop","approach"] and not main_car.is_bike() and main_car.driver_door!=null:
+		var hinge:Vector3=main_car.driver_door.global_position
+		var side:Vector3=-main_car.global_transform.basis.x.normalized()
+		var aft:Vector3=main_car.global_transform.basis.z.normalized()
+		look_target=hinge+aft*(main_car.vehicle_length()*.13)-Vector3.UP*.15
+		cam_target=look_target+side*(5.1 if main_car.kind()=="bus" else 3.8)+aft*2.7+Vector3.UP*1.6
 	camera.global_position=camera.global_position.lerp(cam_target,clampf(delta*6.2,0,1))
-	camera.look_at(target_pos+Vector3.UP*(1.0 if main_car.driven else 1.45),Vector3.UP)
+	camera.look_at(look_target,Vector3.UP)
 	hud.player_position=target_pos
 	hud.camera_yaw=yaw
 	hud.speed=main_car.speed_kmh()

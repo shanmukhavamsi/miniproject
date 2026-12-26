@@ -11,6 +11,9 @@ const RUNNER: String = "res://assets/street_runner.glb"
 const CITY_BUILDING: String = "res://assets/realistic_city_building.glb"
 const CORNER_BUILDING: String = "res://assets/city_block_corner_building.glb"
 
+static var model_metrics:Dictionary={}
+static var wheel_metrics:Dictionary={}
+
 static func imported_model(path:String)->Node3D:
 	var model_resource:Resource=load(path)
 	if model_resource is PackedScene:
@@ -41,15 +44,99 @@ static func add_fleet_vehicle(parent:Node3D,key:String)->Node3D:
 	var path:String=VehicleCatalog.model_path(key)
 	var model:Node3D=imported_model(path)
 	model.name="ApprovedPBR_"+key
-	var source_length:float=1.9
-	var desired_length:float=float(spec["length"])
-	var scale_:float=desired_length/source_length
+	# Normalize the one oversized source coach while keeping each wheel's
+	# radial Y/Z scale identical. The visible mesh now fits the catalog hull.
+	parent.add_child(model)
+	# Bounds are measured once per approved resource, not for every parked
+	# or traffic instance; all instances share identical original meshes.
+	var metrics:Dictionary=model_metrics.get(key,{})
+	if metrics.is_empty():
+		var original_bounds:AABB=mesh_bounds_in(model,model)
+		var compression:Vector3=Vector3.ONE
+		if key=="indian_state_transport_bus":
+			var target_factor:float=float(spec["length"])/original_bounds.size.z
+			compression=Vector3(float(spec["width"])/(original_bounds.size.x*target_factor),float(spec["height"])/(original_bounds.size.y*target_factor),1.0)
+			normalize_bus_shape(model,compression)
+		var bounds:AABB=mesh_bounds_in(model,model)
+		metrics={"scale":float(spec["length"])/maxf(bounds.size.z,.1),"lower":wheel_contact_y(model),"compression":compression}
+		model_metrics[key]=metrics
+	elif key=="indian_state_transport_bus":
+		normalize_bus_shape(model,metrics["compression"])
+	var scale_:float=float(metrics["scale"])
 	model.scale=Vector3.ONE*scale_
 	model.rotation.y=PI
-	var lower:float=float(VehicleCatalog.MIN_Y.get(key,-.3))
-	model.position=Vector3(0,-lower*scale_+.03,0)
-	parent.add_child(model)
+	model.position=Vector3(0,-float(metrics["lower"])*scale_+.015,0)
 	return model
+
+# Read only actual indexed mesh vertices. The source glTF splits triangles
+# sharing attribute accessors, so a naive full accessor AABB can be wrong.
+static func mesh_bounds_in(root:Node3D,space:Node3D)->AABB:
+	var bounds:=AABB()
+	var started:bool=false
+	var inverse:Transform3D=space.global_transform.affine_inverse()
+	for child:Node in root.find_children("*","MeshInstance3D",true,false):
+		var instance:=child as MeshInstance3D
+		if instance==null or instance.mesh==null:continue
+		var xf:Transform3D=inverse*instance.global_transform
+		for surface:int in range(instance.mesh.get_surface_count()):
+			var arrays:Array=instance.mesh.surface_get_arrays(surface)
+			var vertices:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+			var indices:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+			# Godot importer already compacts each surface; use indexed vertices
+			# anyway so unused source vertices cannot shift tire ground height.
+			if indices.is_empty():
+				for v:Vector3 in vertices:
+					var p:Vector3=xf*v
+					if not started:
+						bounds=AABB(p,Vector3.ZERO)
+						started=true
+					else:bounds=bounds.expand(p)
+			else:
+				for i:int in indices:
+					var p:Vector3=xf*vertices[i]
+					if not started:
+						bounds=AABB(p,Vector3.ZERO)
+						started=true
+					else:bounds=bounds.expand(p)
+	return bounds
+
+static func wheel_contact_y(model:Node3D)->float:
+	var lower:float=INF
+	for name:String in ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR","Wheel_F","Wheel_R"]:
+		var roll:=model.find_child(name+"_Roll",true,false) as Node3D
+		if roll==null:continue
+		var bounds:AABB=mesh_bounds_in(roll,model)
+		lower=minf(lower,bounds.position.y)
+	return lower if lower!=INF else mesh_bounds_in(model,model).position.y
+
+static func normalize_bus_shape(model:Node3D,compression:Vector3)->void:
+	# Source bus body has an abnormally large width/height. Compress those
+	# static surfaces around original origin, but scale tire radial Y and Z
+	# equally around its own axle so tires remain round. Hinges stay at their
+	# corrected body position with the door surface compressed identically.
+	for part:Node in model.get_children():
+		var node:=part as Node3D
+		if node==null:continue
+		var pivot:Vector3=node.position
+		node.position=pivot*compression
+		if node is MeshInstance3D:
+			node.scale*=compression
+			continue
+		var factors:Vector3=compression
+		if str(node.name).begins_with("Wheel_"):
+			factors.z=compression.y
+		for descendant:Node in node.find_children("*","MeshInstance3D",true,false):
+			var mesh:=descendant as MeshInstance3D
+			mesh.scale*=factors
+			mesh.position*=factors
+
+static func wheel_data(pivot:Node3D,roll:Node3D)->Dictionary:
+	var metric_key:String=str(pivot.get_parent().name)+"/"+str(roll.name)
+	if not wheel_metrics.has(metric_key):
+		var bounds:AABB=mesh_bounds_in(roll,roll)
+		wheel_metrics[metric_key]=maxf(-bounds.position.y,.02)
+	var true_radius:float=float(wheel_metrics[metric_key])*roll.global_transform.basis.x.length()
+	return {"steering_pivot":pivot,"roll_pivot":roll,"radius_m":true_radius,"angle":0.0}
 
 static func paint_vehicle(visual:Node3D,key:String,color:String)->void:
 	# "original" returns original diffuse material. Other colors replace
@@ -85,7 +172,7 @@ static func fleet_wheel_nodes(visual:Node3D,kind:String)->Dictionary:
 		var pivot:Node3D=visual.find_child(name,true,false) as Node3D
 		var rolling:Node3D=visual.find_child(name+"_Roll",true,false) as Node3D
 		if pivot!=null and rolling!=null:
-			nodes[name]={"steering_pivot":pivot,"roll_pivot":rolling}
+			nodes[name]=wheel_data(pivot,rolling)
 		else:
 			push_error("Approved fleet wheel rig missing: "+name)
 	return nodes
@@ -101,19 +188,20 @@ static func car_wheel_nodes(visual:Node3D)->Dictionary:
 		if roll==null:
 			push_error("Missing rolling wheel pivot: "+name)
 			continue
-		wheels[name]={"steering_pivot":pivot,"roll_pivot":roll}
+		wheels[name]=wheel_data(pivot,roll)
 	return wheels
 
 static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:float,radius:float=.339)->void:
 	# Each category's real wheel radius affects rotation speed.
-	var radians:float=travel_m/maxf(radius,.10)
 	for wheel:String in wheels.keys():
 		var data:Dictionary=wheels[wheel]
 		var pivot:Node3D=data["steering_pivot"] as Node3D
 		var roll:Node3D=data["roll_pivot"] as Node3D
 		if pivot==null or roll==null:
 			continue
-		roll.rotate_x(radians)
+		var radians:float=travel_m/maxf(float(data.get("radius_m",radius)),.05)
+		data["angle"]=fposmod(float(data.get("angle",0.0))+radians+PI,TAU)-PI
+		roll.rotation=Vector3(float(data["angle"]),0,0)
 		var target:float=-steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") or wheel=="Wheel_F" else 0.0
 		pivot.rotation.y=lerp_angle(pivot.rotation.y,target,clampf(delta*12.0,0.0,1.0))
 

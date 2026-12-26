@@ -1,7 +1,7 @@
 name: Build Coastline City Android APK
 on:
   push:
-    branches: [main, coastline-v0.6-gameplay]
+    branches: [main, coastline-v0.6-gameplay, coastline-v0.7-visual]
     paths-ignore:
       - README.md
   workflow_dispatch:
@@ -46,12 +46,6 @@ jobs:
           set -euxo pipefail
           python3 scripts/prepare_animated_vehicles.py
           ls -lh assets/*wheels.glb
-      - name: Extract opening doors from both approved original sedan meshes
-        shell: bash
-        run: |
-          set -euxo pipefail
-          python3 scripts/prepare_openable_doors.py
-          ls -lh assets/*_rigged.glb
       - name: Fetch CC0 realistic PBR road and pavement materials
         shell: bash
         run: |
@@ -73,7 +67,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          python3 scripts/prepare_fleet_doors.py
+          python3 scripts/door_geometry.py
       - name: Generate selective body-paint PBR variants for entire 15-vehicle fleet
         shell: bash
         run: |
@@ -142,6 +136,13 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 90 "$GODOT" --headless --path . --script res://scripts/qa_motion_directions.gd 2>&1 | tee /tmp/coast-motion.log
           grep -q 'MOTION QA PASSED: all approved vehicle wheel directions and camera heading' /tmp/coast-motion.log
+      - name: Check calibrated tire geometry and axle invariance
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 100 "$GODOT" --headless --path . --script res://scripts/qa_wheel_geometry.gd 2>&1 | tee /tmp/coast-wheelgeometry.log
+          grep -q 'WHEEL GEOMETRY QA PASSED' /tmp/coast-wheelgeometry.log
       - name: Validate solid collisions, realistic door actions and combat
         shell: bash
         run: |
@@ -159,6 +160,29 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 75 "$GODOT" --headless --path . --script res://scripts/qa_fleet.gd 2>&1 | tee /tmp/coast-fleet.log
           grep -q 'FLEET QA PASSED: 15 models, 90 paint variants, physical colliders' /tmp/coast-fleet.log
+      - name: Simulate full city traffic circulation and obstacle recovery
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 200 "$GODOT" --headless --fixed-fps 60 --path . --script res://scripts/qa_traffic_flow.gd 2>&1 | tee /tmp/coast-traffic.log
+          grep -q 'TRAFFIC QA PASSED' /tmp/coast-traffic.log
+      - name: Render actual fleet doors and wheel positions
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! command -v xvfb-run >/dev/null; then sudo apt-get update && sudo apt-get install -y xvfb; fi
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_vehicle_visual.gd 2>&1 | tee /tmp/coast-visual.log
+          grep -q 'VEHICLE VISUAL QA PASSED' /tmp/coast-visual.log
+      - name: Upload visual regression evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Coastline-Visual-QA
+          path: build/visual-qa/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Runtime smoke test of 3D scene initialization
         shell: bash
         run: |
@@ -178,6 +202,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
+          rm -rf build/visual-qa
           /tmp/coastgodot/Godot_v4.8-stable_linux.x86_64 --headless --path . --export-debug Android build/coastline-city-debug.apk
           test -s build/coastline-city-debug.apk
           unzip -t build/coastline-city-debug.apk | tail -2

@@ -1,16 +1,55 @@
 extends CityVehicle
 class_name CityTraffic
 
+# Continuous right-hand loops use the inside lane of checkerboard districts.
+# Opposite corners at diagonal junctions never cross, and vehicles never wrap
+# from one end of a visible road to the other.
+const LOOP_HALF:float=34.5
+const TURN_RADIUS:float=8.0
+const STRAIGHT:float=2.0*(LOOP_HALF-TURN_RADIUS)
+const QUARTER_ARC:float=PI*.5*TURN_RADIUS
+const QUARTER:float=STRAIGHT+QUARTER_ARC
+const LOOP_LENGTH:float=4.0*QUARTER
+var route_enabled:bool=false
+var route_center:Vector3=Vector3.ZERO
+var route_distance:float=0.0
+var distance_travelled:float=0.0
+# The axis mode is retained for isolated physics regression tests.
 var travel_axis:int=0
 var direction_:int=1
 var stationary_time:float=0.0
 var autonomous:bool=true
 
+func configure_loop(center:Vector3,initial_distance:float)->void:
+	route_enabled=true
+	route_center=center
+	route_distance=fposmod(initial_distance,LOOP_LENGTH)
+	position=route_point(route_distance)
+	rotation.y=_heading_for(route_distance)
+
+func route_point(distance_:float)->Vector3:
+	var s:float=fposmod(distance_,LOOP_LENGTH)
+	var segment:int=int(s/QUARTER)
+	var local:float=s-float(segment)*QUARTER
+	var p:Vector2
+	if local<STRAIGHT:
+		p=Vector2(-LOOP_HALF+TURN_RADIUS+local,-LOOP_HALF)
+	else:
+		var a:float=-PI*.5+(local-STRAIGHT)/TURN_RADIUS
+		p=Vector2(LOOP_HALF-TURN_RADIUS,-LOOP_HALF+TURN_RADIUS)+Vector2(cos(a),sin(a))*TURN_RADIUS
+	for i in range(segment):
+		p=Vector2(-p.y,p.x)
+	return route_center+Vector3(p.x,0.0,p.y)
+
+func _heading_for(distance_:float)->float:
+	var tangent:Vector3=(route_point(distance_+.05)-route_point(distance_-.05)).normalized()
+	return atan2(-tangent.x,-tangent.z)
+
 func _ready()->void:
 	super._ready()
 	name="SolidCityTraffic"
 	add_to_group("traffic")
-	max_speed=5.7 if kind()=="bus" else 9.1
+	max_speed=5.7 if kind()=="bus" else (8.3 if is_bike() else 8.6)
 	occupy_with_npc()
 
 func reserve_boarding()->bool:
@@ -25,39 +64,90 @@ func finish_boarding()->void:
 	max_speed=float(vehicle_spec["speed"])
 	super.finish_boarding()
 
+func _forward()->Vector3:
+	if route_enabled:return -global_transform.basis.z.normalized()
+	var fwd:Vector3=Vector3(0,0,1) if travel_axis==0 else Vector3(1,0,0)
+	return fwd*float(direction_)
+
+func _clearance(fwd:Vector3,max_distance:float)->float:
+	var state:=get_world_3d().direct_space_state
+	var origin:Vector3=global_position+Vector3(0,.72,0)+fwd*(vehicle_length()*.5+.05)
+	if not route_enabled:
+		var ray:=PhysicsRayQueryParameters3D.create(origin,origin+fwd*max_distance,1)
+		ray.exclude=[collider.get_rid()]
+		var hit:Dictionary=state.intersect_ray(ray)
+		return max_distance if hit.is_empty() else origin.distance_to(hit["position"])
+	# Probe upcoming lane rather than reading irrelevant furniture across a curve.
+	var start:float=route_distance+vehicle_length()*.5
+	var traversed:float=0.0
+	var previous:Vector3=route_point(start)+Vector3.UP*.72
+	while traversed<max_distance:
+		var next_distance:float=minf(traversed+3.2,max_distance)
+		var next:Vector3=route_point(start+next_distance)+Vector3.UP*.72
+		var ray:=PhysicsRayQueryParameters3D.create(previous,next,1)
+		ray.exclude=[collider.get_rid()]
+		var hit:Dictionary=state.intersect_ray(ray)
+		if not hit.is_empty():
+			return traversed+previous.distance_to(hit["position"])
+		previous=next
+		traversed=next_distance
+	return max_distance
+
 func _physics_process(delta:float)->void:
 	super._physics_process(delta)
 	if not autonomous:return
-	var fwd:Vector3=Vector3(0,0,1) if travel_axis==0 else Vector3(1,0,0)
-	fwd*=float(direction_)
-	var sensor_distance:float=maxf(8.5,absf(speed)*1.5+4.8)
-	var origin:Vector3=global_position+Vector3(0,1.06,0)+fwd*(vehicle_length()*.5+.05)
-	var ray:=PhysicsRayQueryParameters3D.create(origin,origin+fwd*sensor_distance,1)
-	ray.exclude=[collider.get_rid()]
-	var found:Dictionary=get_world_3d().direct_space_state.intersect_ray(ray)
+	var fwd:Vector3=_forward()
+	var sensor_distance:float=maxf(8.5,absf(speed)*1.15+4.0)
 	var desired_speed:float=0.0 if boarding_reserved or door_requested or not is_door_closed() else max_speed
-	if not found.is_empty():
-		var clearance:float=origin.distance_to(found["position"])
-		desired_speed=minf(desired_speed,maxf(0.0,(clearance-1.9)*2.15))
-	var slowing:bool=desired_speed<speed
-	speed=move_toward(speed,desired_speed,(16.0 if slowing else 3.5)*delta)
-	var intended:Vector3=fwd*speed*delta
+	if desired_speed>0:
+		var clearance:float=_clearance(fwd,sensor_distance)
+		desired_speed=minf(desired_speed,maxf(0.0,(clearance-1.8)*2.0))
+		if route_enabled and fposmod(route_distance,QUARTER)>STRAIGHT-7.0:
+			desired_speed=minf(desired_speed,4.1 if kind()=="bus" else 5.8)
+	speed=move_toward(speed,desired_speed,(16.0 if desired_speed<speed else 3.5)*delta)
+	var advance:float=maxf(speed*delta,0.0)
 	var moved:Vector3=Vector3.ZERO
-	if intended.length_squared()>.00000001:
-		moved=_safe_motion(intended)
-		global_position+=moved
+	var steer_input:float=0.0
+	if advance>.00001:
+		if route_enabled:
+			var old_yaw:float=rotation.y
+			var next_yaw:float=_heading_for(route_distance+advance)
+			var target:Vector3=route_point(route_distance+advance)
+			var intended:Vector3=target-global_position
+			var turn:float=wrapf(next_yaw-old_yaw,-PI,PI)
+			# Check the new orientation before sweeping the hull so longer buses
+			# cannot rotate through a nearby object.
+			var rotation_clear:bool=true
+			if absf(turn)>.00001:
+				var query:=PhysicsShapeQueryParameters3D.new()
+				query.shape=hull_shape
+				query.transform=Transform3D(Basis(Vector3.UP,next_yaw),global_position+collision_offset)
+				query.collision_mask=1
+				query.exclude=[collider.get_rid()]
+				rotation_clear=get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+			if rotation_clear:
+				rotation.y=next_yaw
+				moved=_safe_motion(intended)
+				if moved.length_squared()>.00000001:
+					var fraction:float=clampf(moved.length()/maxf(intended.length(),.00001),0.0,1.0)
+					route_distance=fposmod(route_distance+advance*fraction,LOOP_LENGTH)
+					global_position+=moved
+					rotation.y=_heading_for(route_distance)
+					steer_input=clampf(-turn/maxf(advance,.001)*5.0,-1.0,1.0)
+				else:rotation.y=old_yaw
+			else:
+				stopped_by_solid=true
+		else:
+			moved=_safe_motion(fwd*advance)
+			global_position+=moved
 		if stopped_by_solid:
-			speed=0
-			stationary_time+=delta
-		else:stationary_time=0
-	HighDetail.animate_wheels(wheel_rig,moved.dot(-global_transform.basis.z.normalized()),0.0,delta,wheel_radius())
-	if boarding_reserved:return
-	if travel_axis==0:
-		if position.z>185.0:position.z=-185.0
-		elif position.z < -185.0:position.z=185.0
+			speed=0.0
+	if moved.length_squared()>.000001:
+		distance_travelled+=moved.length()
+		stationary_time=0.0
 	else:
-		if position.x>185.0:position.x=-185.0
-		elif position.x < -185.0:position.x=185.0
+		stationary_time+=delta
+	HighDetail.animate_wheels(wheel_rig,moved.dot(-global_transform.basis.z.normalized()),steer_input,delta,wheel_radius())
 
 func is_braking_for_obstacle()->bool:
 	return speed<max_speed*.7

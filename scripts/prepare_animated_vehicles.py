@@ -49,85 +49,10 @@ def convert_file(source: pathlib.Path):
     pos = accessor_values(doc, blob, primitive["attributes"]["POSITION"])
     indices = [x[0] for x in accessor_values(doc, blob, primitive["indices"])]
     assert len(indices) % 3 == 0
-    n = len(pos)
-    parents = list(range(n))
-    ranks = [0]*n
-
-    def find(i):
-        while parents[i] != i:
-            parents[i] = parents[parents[i]]
-            i = parents[i]
-        return i
-
-    def union(a, b):
-        a = find(a)
-        b = find(b)
-        if a == b:
-            return
-        if ranks[a] < ranks[b]:
-            a, b = b, a
-        parents[b] = a
-        if ranks[a] == ranks[b]:
-            ranks[a] += 1
-
-    for k in range(0, len(indices), 3):
-        a, b, c = indices[k:k+3]
-        union(a, b)
-        union(b, c)
-
-    bounds = {}
-    for i, p in enumerate(pos):
-        component = find(i)
-        if component not in bounds:
-            bounds[component] = [list(p), list(p)]
-        else:
-            mn, mx = bounds[component]
-            for a in range(3):
-                mn[a] = min(mn[a], p[a])
-                mx[a] = max(mx[a], p[a])
-
-    # Local GLB coordinates: front +Z, after game rotation faces -Z.
-    # Model length 1.90, wheel centres: front +.58, rear -.53.
-    # Each cylinder is split along its disconnected original triangle islands.
-    definitions = {
-        "Wheel_FL": (+1, .58),
-        "Wheel_FR": (-1, .58),
-        "Wheel_RL": (+1, -.53),
-        "Wheel_RR": (-1, -.53),
-    }
-    selected = {}
-    for wheel, (side, z) in definitions.items():
-        center = (.307*side, -.16, z)
-        roots = set()
-        for component, (mn, mx) in bounds.items():
-            if (mn[0] > center[0]-.113 and mx[0] < center[0]+.113
-                and mn[1] > center[1]-.175 and mx[1] < center[1]+.175
-                and mn[2] > center[2]-.19 and mx[2] < center[2]+.19):
-                roots.add(component)
-        selected[wheel] = (center, roots)
-
-    groups = {"Body": []}
-    for wheel in definitions:
-        groups[wheel] = []
-
-    for k in range(0, len(indices), 3):
-        tri = indices[k:k+3]
-        component = find(tri[0])
-        chosen = "Body"
-        for name, (_, roots) in selected.items():
-            if component in roots:
-                chosen = name
-                break
-        groups[chosen].extend(tri)
-
-    if sum(len(group) for group in groups.values()) != len(indices):
-        raise AssertionError("Original triangles changed or lost")
-    for name, group in groups.items():
-        print(source.name, name, len(group)//3, "triangles")
-        if name.startswith("Wheel_") and len(group)//3 < 1500:
-            raise AssertionError("Wheel extract too small: " + name)
-    if len(groups["Body"])//3 < 6000:
-        raise AssertionError("Main body geometry changed unexpectedly")
+    from wheel_geometry import partition
+    groups, centers = partition(source.stem, pos, indices)
+    selected = {name: (center, None) for name, center in centers.items()}
+    assert len(groups["Body"])//3 >= 6000
 
     new_meshes = []
     for name, tris in groups.items():

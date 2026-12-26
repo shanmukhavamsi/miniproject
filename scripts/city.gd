@@ -7,8 +7,8 @@ var rand:=RandomNumberGenerator.new()
 var mats:Dictionary={}
 var windows:Array[Transform3D]=[]
 var yellow_windows:Array[Transform3D]=[]
-var player_spawn:=Vector3(5,.15,-3)
-var car_spawn:=Vector3(10,0,-7)
+var player_spawn:=Vector3(-20,.22,-19.4)
+var car_spawn:=Vector3(-20,.18,-16)
 
 func _ready()->void:
 	rand.seed=23061998
@@ -98,7 +98,9 @@ func _block(cx:float,cz:float,i:int,j:int)->void:
 		CityArt.mesh_box(block,Vector3(d,.1,0),Vector3(.65,.23,59.5),mats["verge"])
 		CityArt.mesh_box(block,Vector3(0,.1,d),Vector3(59.5,.23,.65),mats["verge"])
 	var n:int=(i+2)*4+j+2
-	if n==5 or n==10:
+	if n==5:
+		_parking_plaza(block)
+	elif n==10:
 		_park(block)
 	else:
 		for b in range(4):
@@ -112,7 +114,7 @@ func _block(cx:float,cz:float,i:int,j:int)->void:
 		var side:int=t%4
 		var v:float=-21.0+(float(t)/5)*43
 		var pp:Vector3=Vector3(v,.21,-26.8) if side==0 else (Vector3(v,.21,26.8) if side==1 else (Vector3(-26.8,.21,v) if side==2 else Vector3(26.8,.21,v)))
-		if rand.randf()<.78:_palm(block,pp,rand.randf_range(5.3,7.8))
+		if rand.randf()<.78 and not (n==5 and pp.x>20 and pp.z>0):_palm(block,pp,rand.randf_range(5.3,7.8))
 	# Keep street furniture inside sidewalk corners, never in traffic lanes.
 	_street_furniture(block,Vector3(-26.5,.22,0),PI*.5,n)
 	_street_furniture(block,Vector3(26.5,.22,0),-PI*.5,n+1)
@@ -161,6 +163,26 @@ func _add_windows()->void:
 		node.material_override=entry["mat"]
 		node.name=entry["name"]
 		add_child(node)
+
+# East-side paved parking plaza gives players a safe starting area and
+# driveway access, while the main city roadway remains completely clear.
+func _parking_plaza(parent:Node3D)->void:
+	CityArt.mesh_box(parent,Vector3(14.5,.185,13),Vector3(27.0,.028,32.0),mats["road"])
+	for z in [23.0,15.0,7.0]:
+		# 3.8 m wide / 8 m long bays; the aisle is open toward the road.
+		CityArt.mesh_box(parent,Vector3(15.0,.208,z-2.1),Vector3(8.0,.018,.12),mats["line"])
+		CityArt.mesh_box(parent,Vector3(15.0,.208,z+2.1),Vector3(8.0,.018,.12),mats["line"])
+		CityArt.mesh_box(parent,Vector3(11.0,.208,z),Vector3(.12,.018,4.2),mats["line"])
+	# Parkland remains on the western half of this district, away from the aisle.
+	CityArt.mesh_box(parent,Vector3(-13,.24,0),Vector3(28,.09,55),mats["grass"])
+	for x in [-23.0,-9.0]:
+		for z in [-20.0,-6.0,8.0,21.0]:
+			_tree(parent,Vector3(x,.32,z))
+	CityArt.mesh_box(parent,Vector3(13,.22,-10),Vector3(24,.08,12),mats["pavement"])
+	CityArt.mesh_cylinder(parent,Vector3(9,1.2,-2.5),.065,.09,2.4,mats["steel"],8)
+	CityArt.mesh_box(parent,Vector3(9,2.1,-2.5),Vector3(2.4,.72,.10),mats["teal"])
+	CityArt.add_text(parent,"P  PARKING",Vector3(9,2.1,-2.56),21,Color.WHITE)
+	CityArt.add_collision(parent,Vector3(9,1.2,-2.5),Vector3(.18,2.4,.18))
 
 func _park(parent:Node3D)->void:
 	CityArt.mesh_box(parent,Vector3(0,.24,0),Vector3(55,.09,55),mats["grass"])

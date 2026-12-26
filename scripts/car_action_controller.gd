@@ -91,12 +91,15 @@ func _process_enter(delta:float)->void:
 		"approach":
 			if player.step_to(car.driver_door_stand(),delta,4.2):
 				player.aim_reach()
-				car.set_driver_door_open(true)
-				_enter_phase("open")
+				_enter_phase("reach")
 			elif phase_clock>5.0:
 				_cancel_enter("THE ROUTE TO THE DRIVER DOOR IS BLOCKED")
+		"reach":
+			if phase_clock>=.28:
+				car.set_driver_door_open(true)
+				_enter_phase("open")
 		"open":
-			if car.is_door_open():
+			if car.is_door_open() and phase_clock>=1.05:
 				if car.has_npc_driver():
 					if car.request_npc_exit():_enter_phase("driver_out")
 					else:_cancel_enter("DRIVER EXIT BLOCKED")
@@ -122,7 +125,7 @@ func _process_enter(delta:float)->void:
 func _process_exit(delta:float)->void:
 	match phase:
 		"open":
-			if car.is_door_open():
+			if car.is_door_open() and phase_clock>=1.05:
 				player.emerge_from_vehicle(car.driver_seated_root())
 				phase_start=player.global_position
 				_enter_phase("out")

@@ -20,6 +20,7 @@ var body_roll:float=0.0
 var wheel_rig:Dictionary={}
 var visual:Node3D
 var driver_door:Node3D
+var cabin_detail:Node3D
 var door_requested:bool=false
 var door_angle:float=0.0
 var collider:StaticBody3D
@@ -60,8 +61,25 @@ func _ready()->void:
 	else:
 		wheel_rig=HighDetail.fleet_wheel_nodes(visual,kind())
 	driver_door=HighDetail.find_driver_door(visual)
+	_make_cabin_detail()
 	set_paint(paint_key)
 	_install_collision_hull()
+
+# Approved source models are exterior shells. Reveal an understated cabin
+# seat and floor only with the door open, so closed body appearance is unchanged.
+func _make_cabin_detail()->void:
+	if driver_door==null:return
+	cabin_detail=Node3D.new()
+	cabin_detail.name="DriverCabin"
+	add_child(cabin_detail)
+	cabin_detail.position=to_local(driver_seat_pos())
+	var mat:=StandardMaterial3D.new()
+	mat.albedo_color=Color("29313b")
+	mat.roughness=.83
+	CityArt.mesh_box(cabin_detail,Vector3(0,-.08,0),Vector3(.46,.14,.44),mat)
+	CityArt.mesh_box(cabin_detail,Vector3(0,.20,.24),Vector3(.46,.53,.12),mat)
+	CityArt.mesh_box(cabin_detail,Vector3(0,-.42,-.15),Vector3(.52,.055,.78),mat)
+	cabin_detail.visible=false
 
 func set_paint(new_color:String)->void:
 	if not (new_color in VehicleCatalog.COLOR_KEYS):return
@@ -109,7 +127,7 @@ func set_driver_door_open(open_:bool)->void:
 	door_requested=open_
 
 func is_door_open()->bool:
-	return is_bike() or (driver_door!=null and absf(door_angle)>1.02)
+	return is_bike() or (driver_door!=null and absf(door_angle)>1.20)
 
 func is_door_closed()->bool:
 	return driver_door==null or absf(door_angle)<.06
@@ -151,10 +169,11 @@ func exit_position_is_clear()->bool:
 	return get_world_3d().direct_space_state.intersect_shape(query,2).is_empty()
 
 func _physics_process(delta:float)->void:
-	var desired:float=-1.08 if door_requested else 0.0
+	var desired:float=-1.26 if door_requested else 0.0
 	door_angle=move_toward(door_angle,desired,delta*2.1)
 	if driver_door!=null:
 		driver_door.rotation.y=door_angle
+	if cabin_detail!=null:cabin_detail.visible=absf(door_angle)>.12
 
 func _safe_motion(motion:Vector3)->Vector3:
 	if motion.length_squared()<.00000001:
