@@ -38,6 +38,20 @@ func _test()->void:
 		if car.kind()!=str(spec["kind"]):
 			abort("Vehicle classification incorrect: "+key)
 			return
+		if not car.is_bike():
+			if car.driver_door==null:
+				abort("Door hinge absent: "+key)
+				return
+			car.set_driver_door_open(true)
+			car._physics_process(.7)
+			if not car.is_door_open():
+				abort("Door failed to open: "+key)
+				return
+			car.set_driver_door_open(false)
+			car._physics_process(.7)
+			if not car.is_door_closed():
+				abort("Door failed to close: "+key)
+				return
 		var target:String=car.next_paint()
 		if target!="ocean" or car.paint_key!="ocean":
 			abort("Paint change did not update vehicle: "+key)
