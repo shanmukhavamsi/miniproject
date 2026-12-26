@@ -15,6 +15,7 @@ var stalled:float=0.0
 var stun_time:float=0.0
 var knockback:Vector3=Vector3.ZERO
 var health:int=4
+var character_asset:String=""
 
 func _ready()->void:
 	name="SolidPedestrian"
@@ -33,7 +34,7 @@ func _ready()->void:
 	model=Node3D.new()
 	model.name="DetailedPedestrian"
 	add_child(model)
-	var chosen:String=HighDetail.RUNNER if rng.randi()%2==0 else HighDetail.MAN
+	var chosen:String=character_asset if character_asset!="" else (HighDetail.RUNNER if rng.randi()%2==0 else HighDetail.MAN)
 	anim_state=HighDetail.add_character(model,chosen)
 	HighDetail.play_clip(anim_state,"Walk")
 	_find_dest()
