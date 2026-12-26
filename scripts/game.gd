@@ -90,7 +90,7 @@ func _spawn_people_and_traffic() -> void:
 		else:
 			npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
 		add_child(npc)
-	var ai_models:Array[String]=["blue_hatchback_car","yellow_taxi_cab","black_suv","green_sedan","blue_pickup_truck","black_sedan","blue_sports_car","city_transit_bus","coach_tour_bus","luxury_sleeper_bus"]
+	var ai_models:Array[String]=["black_crossover_suv","yellow_taxi_cab","black_suv","green_sedan","blue_pickup_truck","black_sedan","silver_sedan_car","city_transit_bus","coach_tour_bus","luxury_sleeper_bus"]
 	for i in range(10):
 		var npc_car:=CityTraffic.new()
 		npc_car.vehicle_key=ai_models[i]
@@ -115,7 +115,7 @@ func _spawn_approved_vehicle_fleet()->void:
 	# Parked models are spaced along the east/west road; large buses are
 	# given extra clearance so their colliders don't overlap.
 	var keys:Array[String]=[
-		"black_sedan","blue_sports_car","black_suv","blue_hatchback_car",
+		"black_sedan","silver_sedan_car","black_suv","black_crossover_suv",
 		"blue_pickup_truck","yellow_taxi_cab","blue_sport_bike_motorcycle",
 		"black_cruiser_motorcycle","cafe_racer_motorcycle","blue_motocross_bike",
 		"city_transit_bus","indian_state_transport_bus","coach_tour_bus",
