@@ -10,6 +10,7 @@ var pitch:float=0.1
 var elapsed:float=0.0
 var camera_near:bool=false
 var car_manual_orbit_timer:float=0.0
+var car_actions:CarActionController
 
 func _ready() -> void:
 	_add_environment()
@@ -35,6 +36,14 @@ func _ready() -> void:
 	add_child(overlay)
 	hud=CityHUD.new()
 	overlay.add_child(hud)
+	car_actions=CarActionController.new()
+	car_actions.name="CarEntryExitActions"
+	add_child(car_actions)
+	car_actions.setup(player,main_car)
+	car_actions.entered_car.connect(_on_entered_car)
+	car_actions.exited_car.connect(_on_exited_car)
+	car_actions.action_refused.connect(_on_car_action_refused)
+	player.attack_impact.connect(_on_player_attack_impact)
 	camera.position=player.position+Vector3(0,5,7)
 	camera.look_at(player.position+Vector3(0,1,0),Vector3.UP)
 
@@ -93,54 +102,93 @@ func _spawn_people_and_traffic() -> void:
 			npc_car.rotation.y=-PI*.5 if npc_car.direction_==1 else PI*.5
 		add_child(npc_car)
 
+func _on_entered_car()->void:
+	hud.in_car=true
+	hud.reverse_selected=false
+	yaw=main_car.rotation.y
+	car_manual_orbit_timer=0.0
+	hud.objective="DRIVE WITH LEFT / RIGHT + GAS / BRAKE"
+
+func _on_exited_car()->void:
+	hud.in_car=false
+	hud.reverse_selected=false
+	hud.objective="EXPLORE THE NEIGHBORHOOD"
+
+func _on_car_action_refused(reason:String)->void:
+	hud.objective=reason
+
+func _on_player_attack_impact(kind:String)->void:
+	if player.is_driving or player.is_transitioning:return
+	var facing:Vector3=Vector3(sin(player.model.global_rotation.y),0,-cos(player.model.global_rotation.y))
+	for target:Node in get_tree().get_nodes_in_group("pedestrians"):
+		var npc:CityPedestrian=target as CityPedestrian
+		if npc==null:continue
+		var relative:Vector3=npc.global_position-player.global_position
+		relative.y=0
+		if relative.length()>2.45 or relative.length()<.01:continue
+		if relative.normalized().dot(facing)<.32:continue
+		npc.take_hit(kind,facing)
+		hud.objective="KICK CONNECTED" if kind=="kick" else "PUNCH CONNECTED"
+		break
+
 func _physics_process(delta:float) -> void:
-	if hud==null:return
+	if hud==null or car_actions==null:return
 	if hud.paused:return
-	elapsed += delta
+	elapsed+=delta
 	var look_delta:Vector2=hud.take_look_delta()
-	yaw -= look_delta.x * .0046
+	yaw-=look_delta.x*.0046
 	pitch=clampf(pitch+look_delta.y*.0032,-.35,.6)
 	if main_car.driven and absf(look_delta.x)>1.0:
 		car_manual_orbit_timer=2.3
 	if hud.take_camera_toggle():
 		camera_near=not camera_near
-	var interact:bool=hud.take_interact()
-	if interact:
-		if main_car.driven:
-			main_car.driven=false
-			var exit_position:Vector3=main_car.global_position+main_car.global_transform.basis.x*3.0
-			player.leave_vehicle(exit_position)
-			hud.in_car=false
-			hud.reverse_selected=false
-			hud.objective="EXPLORE THE NEIGHBORHOOD"
-		elif player.global_position.distance_to(main_car.global_position)<7.3:
-			player.enter_vehicle()
-			main_car.driven=true
-			hud.in_car=true
-			hud.reverse_selected=false
-			yaw=main_car.rotation.y
-			car_manual_orbit_timer=0.0
-			hud.objective="DRIVE THROUGH PALM AVENUE"
+
+	if hud.take_interact() and not car_actions.busy():
+		if player.is_driving:
+			if car_actions.begin_exit():
+				hud.objective="OPENING DRIVER DOOR — GETTING OUT"
+		elif player.global_position.distance_to(main_car.driver_door_stand())<7.25:
+			if car_actions.begin_enter():
+				hud.objective="WALKING TO DRIVER DOOR — ENTERING"
+		else:
+			hud.objective="MOVE CLOSER TO THE DRIVER DOOR"
+
+	if not car_actions.busy() and not player.is_driving:
+		if hud.take_punch():
+			if player.start_attack("punch"):
+				hud.objective="PUNCH"
+		if hud.take_kick():
+			if player.start_attack("kick"):
+				hud.objective="KICK"
+	else:
+		# One-shot controls should not queue actions after getting out.
+		hud.take_punch()
+		hud.take_kick()
+
 	if main_car.driven and hud.take_reverse_toggle():
-		if absf(main_car.speed)<0.8:
+		if absf(main_car.speed)<.8:
 			hud.reverse_selected=not hud.reverse_selected
 			hud.objective="REVERSE ENGAGED — PRESS GAS" if hud.reverse_selected else "DRIVE ENGAGED — PRESS GAS"
 		else:
 			hud.objective="STOP BEFORE SELECTING REVERSE"
+
 	var movement:Vector2=hud.get_move_vector()
 	if main_car.driven:
 		main_car.tick_drive(delta,movement,hud.brake_held)
 		player.global_position=main_car.global_position+Vector3(0,.5,0)
 		car_manual_orbit_timer=maxf(0.0,car_manual_orbit_timer-delta)
 		if car_manual_orbit_timer<=0.0:
-			yaw=lerp_angle(yaw,main_car.rotation.y,clampf(delta*5.1,0.0,1.0))
+			yaw=lerp_angle(yaw,main_car.rotation.y,clampf(delta*5.1,0,1))
 	else:
 		main_car.tick_drive(delta,Vector2.ZERO,false)
-		player.tick_motion(delta,movement,yaw,hud.sprint_held or Input.is_action_pressed("sprint"),hud.take_jump())
-		if player.global_position.distance_to(main_car.global_position)<6.8:
-			hud.objective="TAP CAR OR PRESS E TO DRIVE"
-		elif elapsed>6 and elapsed<22:
-			hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
+		if not car_actions.busy():
+			player.tick_motion(delta,movement,yaw,hud.sprint_held or Input.is_action_pressed("sprint"),hud.take_jump())
+		if not car_actions.busy() and player.attack_kind=="" and elapsed>5:
+			if player.global_position.distance_to(main_car.driver_door_stand())<6.2:
+				hud.objective="TAP CAR TO OPEN DOOR AND ENTER"
+			elif elapsed<22:
+				hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
+
 	var target_pos:Vector3=main_car.global_position if main_car.driven else player.global_position
 	var forward:Vector3=Vector3(sin(yaw),0,-cos(yaw))
 	var distance_:float=(6.1 if camera_near else 9.0) if main_car.driven else 5.8
