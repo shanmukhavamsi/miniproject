@@ -16,9 +16,9 @@ OUT.mkdir(parents=True,exist_ok=True)
 SOURCES={
  "green_sedan": ("assets/green_sedan.glb",.45,"hue"),
  "black_sedan": ("assets/black_sedan.glb",.00,"dark"),
- "blue_sports_car": ("assets/vehicle_fleet/blue_sports_car.glb",.63,"hue"),
+ "silver_sedan_car": ("assets/vehicle_fleet/silver_sedan_car.glb",0,"light"),
  "black_suv": ("assets/vehicle_fleet/black_suv.glb",.0,"dark"),
- "blue_hatchback_car": ("assets/vehicle_fleet/blue_hatchback_car.glb",.61,"hue"),
+ "black_crossover_suv": ("assets/vehicle_fleet/black_crossover_suv.glb",0,"dark"),
  "blue_pickup_truck": ("assets/vehicle_fleet/blue_pickup_truck.glb",.62,"hue"),
  "yellow_taxi_cab": ("assets/vehicle_fleet/yellow_taxi_cab.glb",.14,"hue"),
  "blue_sport_bike_motorcycle": ("assets/vehicle_fleet/blue_sport_bike_motorcycle.glb",.62,"hue"),
