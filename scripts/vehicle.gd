@@ -55,12 +55,14 @@ func _ready()->void:
 	visual=HighDetail.add_fleet_vehicle(body,vehicle_key)
 	if vehicle_key=="green_sedan" or vehicle_key=="black_sedan":
 		wheel_rig=HighDetail.car_wheel_nodes(visual)
+	else:
+		wheel_rig=HighDetail.fleet_wheel_nodes(visual,kind())
 	driver_door=HighDetail.find_driver_door(visual)
 	set_paint(paint_key)
 	_install_collision_hull()
 
 func set_paint(new_color:String)->void:
-	if not new_color in VehicleCatalog.COLOR_KEYS:return
+	if not (new_color in VehicleCatalog.COLOR_KEYS):return
 	paint_key=new_color
 	if visual!=null:
 		HighDetail.paint_vehicle(visual,vehicle_key,paint_key)
@@ -69,6 +71,11 @@ func next_paint()->String:
 	var next:String=VehicleCatalog.paint_next(paint_key)
 	set_paint(next)
 	return next
+
+func wheel_radius()->float:
+	if is_bike():return .36
+	if kind()=="bus":return .68
+	return .36
 
 func vehicle_width()->float:
 	return float(vehicle_spec.get("width",1.9))
@@ -167,7 +174,7 @@ func _safe_motion(motion:Vector3)->Vector3:
 func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 	if not driven:
 		speed=move_toward(speed,0,delta*6.5)
-		HighDetail.animate_wheels(wheel_rig,speed*delta,0.0,delta)
+		HighDetail.animate_wheels(wheel_rig,speed*delta,0.0,delta,wheel_radius())
 		return
 	if door_requested or not is_door_closed():
 		speed=0
@@ -194,7 +201,7 @@ func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 	var bank:float=.14 if is_bike() else (.014 if kind()=="bus" else .055)
 	body_roll=lerpf(body_roll,-steer*clampf(absf(speed)/40,0,bank),delta*(5.0 if kind()!="bus" else 2.0))
 	body.rotation.z=body_roll
-	HighDetail.animate_wheels(wheel_rig,speed*delta,steer,delta)
+	HighDetail.animate_wheels(wheel_rig,speed*delta,steer,delta,wheel_radius())
 
 func speed_kmh()->int:
 	return int(absf(speed)*3.6)
