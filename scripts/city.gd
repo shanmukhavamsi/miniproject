@@ -77,6 +77,7 @@ func _build_world()->void:
 	_add_windows()
 	_background()
 	_decorate()
+	_street_surface_detail()
 	_landmark()
 
 func _crosswalk(at:Vector3)->void:
@@ -112,6 +113,9 @@ func _block(cx:float,cz:float,i:int,j:int)->void:
 		var v:float=-21.0+(float(t)/5)*43
 		var pp:Vector3=Vector3(v,.21,-26.8) if side==0 else (Vector3(v,.21,26.8) if side==1 else (Vector3(-26.8,.21,v) if side==2 else Vector3(26.8,.21,v)))
 		if rand.randf()<.78:_palm(block,pp,rand.randf_range(5.3,7.8))
+	# Keep street furniture inside sidewalk corners, never in traffic lanes.
+	_street_furniture(block,Vector3(-26.5,.22,0),PI*.5,n)
+	_street_furniture(block,Vector3(26.5,.22,0),-PI*.5,n+1)
 
 func _building(parent:Node3D,base:Vector3,ht:float,variant:int)->void:
 	var building:=Node3D.new()
@@ -126,44 +130,21 @@ func _building(parent:Node3D,base:Vector3,ht:float,variant:int)->void:
 	var building_width:float=1.334 if variant%2==0 else 1.293
 	var building_depth:float=1.198 if variant%2==0 else 1.150
 	CityArt.add_collision(building,Vector3(0,real_height*.5,0),Vector3(building_width*scale_factor*.985,real_height*.99,building_depth*scale_factor*.985))
-	# Small additional street furniture is authored at game scale.
+	# Scale entrance dressing with the actual approved facade, rather than placing
+	# props at a fixed offset which can cut through the building or sidewalk.
+	var half_width:float=building_width*scale_factor*.5
+	var front_z:float=-building_depth*scale_factor*.5
+	var storefronts:Array[String]=["PALM STREET","WEST COAST MARKET","COFFEE CLUB","CITY BOOKS","MARKET 24","COAST HOTEL","BEACH LIFE","FRESH MARKET","CITY MOTORS","ARCADE"]
+	var sign_width:float=clampf(half_width*1.2,3.2,8.0)
+	CityArt.mesh_box(building,Vector3(0,3.0,front_z-.10),Vector3(sign_width,.68,.14),mats["dark"])
+	CityArt.add_text(building,storefronts[variant%storefronts.size()],Vector3(0,3.0,front_z-.19),22,Color("fff3cb"))
+	# Narrow entrance platform and paired planted pots; they stay close to the facade.
+	CityArt.mesh_box(building,Vector3(0,.12,front_z-.55),Vector3(minf(half_width*1.2,5.0),.20,1.0),mats["verge"])
 	for side in [-1.0,1.0]:
-		CityArt.mesh_box(building,Vector3(side*10.0,.58,-9.9),Vector3(1.25,.72,1.25),mats["cream"])
-		CityArt.mesh_sphere(building,Vector3(side*10.0,1.15,-9.9),Vector3(1.3,1.4,1.3),mats["leaf"])
-		CityArt.add_collision(building,Vector3(side*10.0,.75,-9.9),Vector3(1.25,1.5,1.25))
-	CityArt.mesh_box(building,Vector3(0,.23,-10.6),Vector3(4,.09,1.7),mats["pavement"])
-	return
-	var palette:Array=[mats["concrete"],mats["white"],mats["cream"],mats["teal"],mats["brick"],mats["blue"],mats["brown"],mats["dark"]]
-	var wall:Material=palette[variant%palette.size()]
-	CityArt.mesh_box(building,Vector3(0,ht/2,0),Vector3(22,ht,22),wall)
-	CityArt.add_collision(building,Vector3(0,ht/2,0),Vector3(22,ht,22))
-	CityArt.mesh_box(building,Vector3(0,ht+.24,0),Vector3(22.8,.48,22.8),mats["verge"])
-	CityArt.mesh_box(building,Vector3(0,ht+1,0),Vector3(5,1.7,4),mats["steel"])
-	for floor in range(1,int(ht/3.45)):
-		var y:float=floor*3.25+1.45
-		if y>ht-1:continue
-		for wi in range(4):
-			var p:float=-7.5+5.0*wi
-			var global_base:Vector3=base+parent.position
-			var group:Array[Transform3D]=[
-				Transform3D(Basis().scaled(Vector3(2.25,1.68,.10)),Vector3(p,y,-11.06)+global_base),
-				Transform3D(Basis().scaled(Vector3(2.25,1.68,.10)),Vector3(p,y,11.06)+global_base),
-				Transform3D(Basis().scaled(Vector3(.10,1.68,2.25)),Vector3(-11.06,y,p)+global_base),
-				Transform3D(Basis().scaled(Vector3(.10,1.68,2.25)),Vector3(11.06,y,p)+global_base)]
-			if rand.randf()<.19:yellow_windows.append_array(group)
-			else:windows.append_array(group)
-		if floor%2==0:
-			CityArt.mesh_box(building,Vector3(0,y-1.27,-11.15),Vector3(22.3,.10,.24),mats["verge"])
-	CityArt.mesh_box(building,Vector3(0,1.62,-11.075),Vector3(14.5,2.8,.16),mats["blue_glass"])
-	CityArt.mesh_box(building,Vector3(0,3.11,-11.62),Vector3(16,.3,2.1),mats["accent"] if variant%3==0 else mats["teal"])
-	CityArt.mesh_box(building,Vector3(0,3.69,-11.25),Vector3(17,.92,.27),mats["black"])
-	var stores:=["PALM STREET","WEST COAST","COFFEE CLUB","VINTAGE","MARKET 24","HIGH ROLLER","MOTEL","BEACH LIFE","FRESH MARKET","NIGHT DRIVE","CITY MOTORS","ARCADE"]
-	CityArt.add_text(building,stores[variant%stores.size()],Vector3(0,3.7,-11.445),35,Color("fff3cb"))
-	for d in [-5.8,5.8]:
-		CityArt.mesh_box(building,Vector3(d,1.45,-11.18),Vector3(.12,2.4,.21),mats["steel"])
-		CityArt.mesh_box(building,Vector3(d,1.7,-11.32),Vector3(.17,1.1,.13),mats["warm_glass"])
-	for z in [-7.5,7.5]:
-		CityArt.mesh_box(building,Vector3(11.22,2.95,z),Vector3(.42,1.55,1.76),mats["steel"])
+		var pot_pos:=Vector3(side*minf(half_width*.60,4.0),.37,front_z-.65)
+		CityArt.mesh_cylinder(building,pot_pos,.46,.34,.70,mats["brown"],12)
+		CityArt.mesh_sphere(building,pot_pos+Vector3(0,.62,0),Vector3(.86,.92,.86),mats["leaf"])
+		CityArt.add_collision(building,pot_pos+Vector3(0,.24,0),Vector3(.88,1.18,.88))
 
 func _add_windows()->void:
 	var cube:=BoxMesh.new()
@@ -301,3 +282,76 @@ func _landmark()->void:
 	CityArt.mesh_box(root,Vector3(0,17,-.3),Vector3(18.5,7.6,.13),mats["teal"])
 	CityArt.add_text(root,"MIDNIGHT SALE",Vector3(0,18.6,-.43),57,Color("ffdf86"))
 	CityArt.add_text(root,"COASTLINE  50% OFF",Vector3(0,16.2,-.43),32,Color.WHITE)
+
+# Batched low-profile road details: avoid one draw call per paint stripe.
+func _detail_boxes(group_name:String,transforms:Array[Transform3D],material:Material)->void:
+	if transforms.is_empty():return
+	var cube:=BoxMesh.new()
+	cube.size=Vector3.ONE
+	var mesh:=MultiMesh.new()
+	mesh.transform_format=MultiMesh.TRANSFORM_3D
+	mesh.mesh=cube
+	mesh.instance_count=transforms.size()
+	for k in range(transforms.size()):
+		mesh.set_instance_transform(k,transforms[k])
+	var display:=MultiMeshInstance3D.new()
+	display.name=group_name
+	display.multimesh=mesh
+	display.material_override=material
+	display.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(display)
+
+func _street_surface_detail()->void:
+	var edge_lines:Array[Transform3D]=[]
+	var drains:Array[Transform3D]=[]
+	var drain_slots:Array[Transform3D]=[]
+	var reflective_markers:Array[Transform3D]=[]
+	# White shoulder lines cover only between junction crosswalks.
+	for index in range(-2,3):
+		var street:float=float(index)*PITCH
+		for span in range(-2,2):
+			var center:float=(float(span)+.5)*PITCH
+			for side in [-1.0,1.0]:
+				edge_lines.append(Transform3D(Basis().scaled(Vector3(.12,.012,49.0)),Vector3(street+side*8.0,.032,center)))
+				edge_lines.append(Transform3D(Basis().scaled(Vector3(49.0,.012,.12)),Vector3(center,.033,street+side*8.0)))
+				for along in [-18.0,18.0]:
+					var pos:=Vector3(street+side*8.65,.026,center+along)
+					var pos2:=Vector3(center+along,.027,street+side*8.65)
+					drains.append(Transform3D(Basis().scaled(Vector3(.48,.014,.92)),pos))
+					drains.append(Transform3D(Basis().scaled(Vector3(.92,.014,.48)),pos2))
+					for n in range(5):
+						var offset:float=(float(n)-2.0)*.15
+						drain_slots.append(Transform3D(Basis().scaled(Vector3(.40,.012,.036)),pos+Vector3(0,.012,offset)))
+						drain_slots.append(Transform3D(Basis().scaled(Vector3(.036,.012,.40)),pos2+Vector3(offset,.012,0)))
+			for k in range(5):
+				var location:float=center-20.0+k*10.0
+				reflective_markers.append(Transform3D(Basis().scaled(Vector3(.12,.025,.30)),Vector3(street+.1,.041,location)))
+				reflective_markers.append(Transform3D(Basis().scaled(Vector3(.30,.025,.12)),Vector3(location,.042,street+.1)))
+	_detail_boxes("RoadShoulderPaint",edge_lines,mats["line"])
+	_detail_boxes("RoadsideDrainGrates",drains,mats["steel"])
+	_detail_boxes("DrainSlots",drain_slots,mats["black"])
+	_detail_boxes("LaneReflectors",reflective_markers,mats["yellow"])
+
+func _street_furniture(parent:Node3D,pos:Vector3,orientation:float,variant:int)->void:
+	var fixture:=Node3D.new()
+	fixture.name="SidewalkFurniture_%d"%variant
+	fixture.position=pos
+	fixture.rotation.y=orientation
+	parent.add_child(fixture)
+	# Slatted seats, steel supports and a litter bin give a convincing street
+	# silhouette while remaining solid and inexpensive on Android.
+	for x in [-.74,.74]:
+		CityArt.mesh_box(fixture,Vector3(x,.27,0),Vector3(.13,.54,.55),mats["steel"])
+	for slat in range(5):
+		CityArt.mesh_box(fixture,Vector3(0,.58,-.27+slat*.135),Vector3(1.95,.07,.105),mats["wood"])
+	for slat in range(4):
+		CityArt.mesh_box(fixture,Vector3(0,.80+slat*.13,.29),Vector3(1.95,.09,.075),mats["wood"])
+	CityArt.add_collision(fixture,Vector3(0,.67,0),Vector3(1.95,1.34,.68))
+	CityArt.mesh_cylinder(fixture,Vector3(1.55,.46,0),.31,.28,.91,mats["dark"],12)
+	CityArt.mesh_cylinder(fixture,Vector3(1.55,.95,0),.34,.34,.11,mats["steel"],12)
+	CityArt.add_collision(fixture,Vector3(1.55,.50,0),Vector3(.68,1.0,.68))
+	if variant%3==0:
+		CityArt.mesh_cylinder(fixture,Vector3(-1.55,1.2,0),.055,.075,2.4,mats["steel"],8)
+		CityArt.mesh_box(fixture,Vector3(-1.55,2.15,0),Vector3(.64,.70,.08),mats["teal"])
+		CityArt.add_text(fixture,"P",Vector3(-1.55,2.15,-.05),25,Color.WHITE)
+		CityArt.add_collision(fixture,Vector3(-1.55,1.2,0),Vector3(.17,2.4,.17))
