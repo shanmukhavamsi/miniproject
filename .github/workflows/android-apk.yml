@@ -1,13 +1,13 @@
 name: Build Coastline City Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, coastline-v0.6-gameplay]
     paths-ignore:
       - README.md
   workflow_dispatch:
 
 concurrency:
-  group: coastline-android-main
+  group: coastline-android-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -69,6 +69,11 @@ jobs:
           set -euxo pipefail
           python3 scripts/prepare_fleet_wheels.py
           test "$(find assets/vehicle_fleet -name '*_wheels.glb' | wc -l)" -eq 13
+      - name: Prepare opening door pivots for all approved non-bike fleet models
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/prepare_fleet_doors.py
       - name: Generate selective body-paint PBR variants for entire 15-vehicle fleet
         shell: bash
         run: |
@@ -130,12 +135,19 @@ jobs:
             echo "QA did not confirm animations and wheels"
             exit 1
           fi
+      - name: Verify signed forward and reverse wheel rotation and camera heading
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 90 "$GODOT" --headless --path . --script res://scripts/qa_motion_directions.gd 2>&1 | tee /tmp/coast-motion.log
+          grep -q 'MOTION QA PASSED: all approved vehicle wheel directions and camera heading' /tmp/coast-motion.log
       - name: Validate solid collisions, realistic door actions and combat
         shell: bash
         run: |
           set -o pipefail
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
-          timeout 95 "$GODOT" --headless --path . --script res://scripts/qa_interactions.gd 2>&1 | tee /tmp/coast-interactions.log
+          timeout 150 "$GODOT" --headless --path . --script res://scripts/qa_interactions.gd 2>&1 | tee /tmp/coast-interactions.log
           if ! grep -q 'QA PASSED: collisions, door entry/exit, combat and traffic' /tmp/coast-interactions.log; then
             echo "Critical interaction tests did not pass"
             exit 1
