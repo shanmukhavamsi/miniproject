@@ -159,9 +159,7 @@ jobs:
         run: |
           set -euo pipefail
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
-          mkdir -p audio
-          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=2 -c:a libmp3lame audio/user_radio_000.mp3
-          ffmpeg -v error -f lavfi -i sine=frequency=550:duration=2 -c:a libmp3lame audio/user_radio_001.mp3
+          python3 scripts/generate_radio_qa_fixtures.py
           mkdir -p /tmp/coast-private-radio-qa
           XDG_DATA_HOME=/tmp/coast-private-radio-qa timeout 45 "$GODOT" --headless --path . --script res://scripts/qa_private_radio.gd | tee /tmp/coast-private-radio.log
           grep -q 'PRIVATE RADIO QA PASSED' /tmp/coast-private-radio.log
