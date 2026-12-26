@@ -5,6 +5,8 @@ class_name CityTraffic
 # Player, parked vehicles, other cars and building colliders stop traffic.
 
 var max_speed:float=8.7
+var vehicle_key:String="black_sedan"
+var paint_key:String="original"
 var speed:float=0.0
 var travel_axis:int=0
 var direction_:int=1
@@ -17,11 +19,18 @@ var stationary_time:float=0.0
 func _ready()->void:
 	name="SolidCityTraffic"
 	add_to_group("traffic")
-	var asset_path:String=HighDetail.BLACK if int(absf(position.x*17+position.z*23))%2==0 else HighDetail.GREEN
-	var visual:Node3D=HighDetail.add_car(self,asset_path)
-	wheel_rig=HighDetail.car_wheel_nodes(visual)
+	var spec:Dictionary=VehicleCatalog.get_spec(vehicle_key)
+	var visual:Node3D=HighDetail.add_fleet_vehicle(self,vehicle_key)
+	HighDetail.paint_vehicle(visual,vehicle_key,paint_key)
+	if vehicle_key=="green_sedan" or vehicle_key=="black_sedan":
+		wheel_rig=HighDetail.car_wheel_nodes(visual)
+	max_speed=5.7 if spec["kind"]=="bus" else (9.1 if spec["kind"]=="car" else 8.0)
 	hull=BoxShape3D.new()
-	hull.size=Vector3(1.87,1.20,4.20)
+	var w:float=float(spec["width"])
+	var h:float=float(spec["height"])
+	var l:float=float(spec["length"])
+	hull.size=Vector3(w*.88,h*.77,l*.89)
+	collision_center=Vector3(0,h*.40,0)
 	collider=StaticBody3D.new()
 	collider.name="TrafficSolidBody"
 	collider.collision_layer=1
