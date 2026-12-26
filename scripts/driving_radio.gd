@@ -11,6 +11,8 @@ const CANDIDATE:String="user://coastline_radio_candidate.mp3"
 const PREFS:String="user://coastline_radio.cfg"
 const MAX_IMPORT_BYTES:int=192*1024*1024
 var radio_active:bool=false
+var defer_startup:bool=false
+var radio_initialized:bool=false
 var resume_at:float=0.0
 var status_text:String="COASTLINE AFTERGLOW — ORIGINAL"
 var playlist:Array[String]=[]
@@ -21,6 +23,11 @@ var picker:FileDialog
 func _ready()->void:
 	volume_db=-4.0
 	finished.connect(_on_track_finished)
+	if not defer_startup:_initialize_radio()
+
+func _initialize_radio()->void:
+	if radio_initialized:return
+	radio_initialized=true
 	var prefs:=ConfigFile.new()
 	prefs.load(PREFS)
 	var chosen:String=str(prefs.get_value("radio","mode","default"))
@@ -102,18 +109,21 @@ func _save_mode(mode:String)->void:
 		status_text+=" | NOT SAVED"
 
 func select_original()->void:
+	radio_initialized=true
 	if import_worker!=null:return
 	_use_original()
 	_save_mode("original")
 
 func select_default()->void:
 	if import_worker!=null:return
+	radio_initialized=true
 	_use_packaged_or_original()
 	_save_mode("default")
 
 # Native Storage Access Framework document picker on Android 10+.
 # User explicitly chooses a local MP3; never ask for general storage access.
 func request_import()->void:
+	_initialize_radio()
 	if import_worker!=null:return
 	if picker==null:
 		picker=FileDialog.new()
@@ -210,6 +220,7 @@ func _exit_tree()->void:
 # starts, pauses/resumes, and stops on vehicle exit just as before.
 func update_mode(driving:bool,paused_:bool)->bool:
 	var should_play:bool=driving and not paused_
+	if should_play and not radio_initialized:_initialize_radio()
 	if should_play and not radio_active and stream!=null:
 		play(fposmod(resume_at,maxf(stream.get_length(),.01)))
 		radio_active=true

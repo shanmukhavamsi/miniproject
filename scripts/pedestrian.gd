@@ -23,6 +23,8 @@ var pause_at_waypoint:float=0.0
 var walk_clip:String="Walk"
 var npc_index:int=0
 var lod_active:bool=true
+var stream_mobile:bool=false
+var lod_wanted:bool=true
 var capsule_node:CollisionShape3D
 var walk_speed_multiplier:float=1.0
 
@@ -42,6 +44,9 @@ func configure_route(points:PackedVector3Array,start_fraction:float=0.0,reverse:
 func set_crowd_lod(enabled:bool)->void:
 	if lod_active==enabled:return
 	lod_active=enabled
+	if stream_mobile:
+		if enabled:_load_visual()
+		else:_release_visual()
 	if is_instance_valid(model):model.visible=enabled
 	var animator:AnimationPlayer=anim_state.get("animator") as AnimationPlayer
 	if animator!=null:animator.active=enabled
@@ -64,14 +69,28 @@ func _ready()->void:
 	capsule.height=1.8
 	shape.shape=capsule
 	add_child(shape)
+	character_asset=character_asset if character_asset!="" else NPCatalog.path_for_index(npc_index)
+	if lod_active:
+		_load_visual()
+	else:
+		shape.disabled=true
+		set_physics_process(false)
+	_find_dest()
+
+func _load_visual()->void:
+	if is_instance_valid(model):return
 	model=Node3D.new()
 	model.name="DetailedPedestrian"
 	add_child(model)
-	var chosen:String=character_asset if character_asset!="" else NPCatalog.path_for_index(npc_index)
-	character_asset=chosen
-	anim_state=HighDetail.add_character(model,chosen)
+	anim_state=HighDetail.add_character(model,character_asset)
 	_play_locomotion(walk_clip)
-	_find_dest()
+	var diff:Vector3=destination-global_position
+	if diff.length_squared()>.1:model.rotation.y=atan2(-diff.x,-diff.z)
+
+func _release_visual()->void:
+	anim_state.clear()
+	if is_instance_valid(model):model.free()
+	model=null
 
 func _play_locomotion(clip:String,blend:float=.18)->void:
 	HighDetail.play_clip(anim_state,clip,blend)

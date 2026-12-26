@@ -17,6 +17,9 @@ var traffic_loop_centers:Array[Vector3]=[]
 var pedestrian_routes:Array[PackedVector3Array]=[]
 var _batched_architecture:Dictionary={}
 var _night_lamp_counter:int=0
+var mobile_batching:bool=false
+var mobile_batched_boxes:int=0
+var mobile_batch_count:int=0
 const WORLD_LIMIT:=410.0
 var player_spawn:=Vector3(-20,.22,-19.4)
 var car_spawn:=Vector3(-20,.18,-16)
@@ -121,6 +124,7 @@ func _build_world()->void:
 	_street_surface_detail()
 	_landmark()
 	_flush_architecture()
+	if mobile_batching:_batch_mobile_static_boxes()
 	_make_pedestrian_routes()
 
 func _crosswalk(at:Vector3)->void:
@@ -598,6 +602,21 @@ func _box(parent:Node3D,pos:Vector3,dims:Vector3,mat_key:String,rotation_:Vector
 	(_batched_architecture[mat_key] as Array).append(parent.global_transform*local)
 
 func _flush_architecture()->void:
+	if mobile_batching:
+		var groups:Dictionary={}
+		for key:Variant in _batched_architecture:
+			for xf:Transform3D in _batched_architecture[key]:
+				var cell:=Vector2i(floori(xf.origin.x/78.0),floori(xf.origin.z/78.0))
+				var unique:String=str(key)+"_"+str(cell.x)+"_"+str(cell.y)
+				if not groups.has(unique):groups[unique]={"mat":key,"items":[]}
+				(groups[unique]["items"] as Array).append(xf)
+		for unique:String in groups:
+			var key:String=str(groups[unique]["mat"])
+			var instances:Array=groups[unique]["items"]
+			var geo:=_mobile_box_batch("CityBatched_"+unique,instances,mats[key],GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in ["glass_sky","glass_deep","glass_slate","warm_glass","lamp","beacon","neon_pink","green_glow","line","yellow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+			if key in ["warm_glass","lamp","beacon","neon_pink","green_glow"]:geo.add_to_group("night_emissives")
+		_batched_architecture.clear()
+		return
 	var cube:=BoxMesh.new()
 	cube.size=Vector3.ONE
 	for key in _batched_architecture:
@@ -619,6 +638,44 @@ func _flush_architecture()->void:
 			geo.add_to_group("night_emissives")
 		add_child(geo)
 	_batched_architecture.clear()
+
+func _mobile_box_batch(label:String,instances:Array,mat:Material,shadow:int)->MultiMeshInstance3D:
+	var cube:=BoxMesh.new()
+	cube.size=Vector3.ONE
+	var mm:=MultiMesh.new()
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.mesh=cube
+	mm.instance_count=instances.size()
+	for i:int in range(instances.size()):mm.set_instance_transform(i,instances[i])
+	var geo:=MultiMeshInstance3D.new()
+	geo.name=label
+	geo.multimesh=mm
+	geo.material_override=mat
+	geo.cast_shadow=shadow
+	add_child(geo)
+	return geo
+
+func _batch_mobile_static_boxes()->void:
+	# Static geometry only. Same transform, dimensions, material, colliders.
+	var groups:Dictionary={}
+	for n:Node in find_children("*","MeshInstance3D",true,false):
+		var mi:=n as MeshInstance3D
+		if not mi.mesh is BoxMesh or mi.material_override==null or not mi.visible or mi.get_child_count()>0 or not mi.get_groups().is_empty():continue
+		var dims:Vector3=(mi.mesh as BoxMesh).size
+		if maxf(dims.x,maxf(dims.y,dims.z))>48.0:continue
+		var pos:Vector3=mi.global_position
+		var key:String=str(mi.material_override.get_instance_id())+"_"+str(mi.cast_shadow)+"_"+str(floori(pos.x/78.0))+"_"+str(floori(pos.z/78.0))
+		if not groups.has(key):groups[key]={"mat":mi.material_override,"shadow":mi.cast_shadow,"transforms":[],"nodes":[]}
+		(groups[key]["transforms"] as Array).append(mi.global_transform*Transform3D(Basis.from_scale(dims),Vector3.ZERO))
+		(groups[key]["nodes"] as Array).append(mi)
+	for key:String in groups:
+		var entry:Dictionary=groups[key]
+		var nodes:Array=entry["nodes"]
+		if nodes.size()<3:continue
+		_mobile_box_batch("MobileStatic_"+key,entry["transforms"],entry["mat"],entry["shadow"])
+		mobile_batch_count+=1
+		mobile_batched_boxes+=nodes.size()
+		for n:Node in nodes:n.free()
 
 func _solid_box(parent:Node3D,pos:Vector3,dims:Vector3,key:String)->void:
 	_box(parent,pos,dims,key)

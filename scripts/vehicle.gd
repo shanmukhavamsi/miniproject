@@ -32,6 +32,7 @@ var collision_offset:Vector3=Vector3(0,.82,0)
 var stopped_by_solid:bool=false
 var npc_driver:VehicleOccupant
 var boarding_reserved:bool=false
+var stream_mobile:bool=false
 
 func configure_vehicle(key:String,color:String="original")->void:
 	vehicle_key=key
@@ -58,6 +59,16 @@ func _ready()->void:
 	body=Node3D.new()
 	body.name="VehicleVisual"
 	add_child(body)
+	if not stream_mobile:ensure_visual()
+	_install_collision_hull()
+	engine_audio=VehicleEngineAudio.new()
+	engine_audio.name="EngineAudio"
+	add_child(engine_audio)
+	engine_audio.position=Vector3(0,.55,vehicle_length()*.25)
+	engine_audio.setup(vehicle_key,kind())
+
+func ensure_visual()->void:
+	if is_instance_valid(visual):return
 	visual=HighDetail.add_fleet_vehicle(body,vehicle_key)
 	if vehicle_key=="green_sedan" or vehicle_key=="black_sedan":
 		wheel_rig=HighDetail.car_wheel_nodes(visual)
@@ -66,12 +77,17 @@ func _ready()->void:
 	driver_door=HighDetail.find_driver_door(visual)
 	_make_cabin_detail()
 	set_paint(paint_key)
-	_install_collision_hull()
-	engine_audio=VehicleEngineAudio.new()
-	engine_audio.name="EngineAudio"
-	add_child(engine_audio)
-	engine_audio.position=Vector3(0,.55,vehicle_length()*.25)
-	engine_audio.setup(vehicle_key,kind())
+	if driver_door!=null:driver_door.rotation.y=door_angle
+
+func release_visual()->void:
+	if not stream_mobile or driven or boarding_reserved or door_requested or absf(door_angle)>.06:return
+	if has_npc_driver():npc_driver.set_mobile_visible(false)
+	wheel_rig.clear()
+	driver_door=null
+	if is_instance_valid(cabin_detail):cabin_detail.free()
+	cabin_detail=null
+	if is_instance_valid(visual):visual.free()
+	visual=null
 
 # Approved source models are exterior shells. Reveal an understated cabin
 # seat and floor only with the door open, so closed body appearance is unchanged.
@@ -330,6 +346,7 @@ func occupy_with_npc()->void:
 			index=i
 			break
 	npc_driver.character_asset=NPCatalog.driver_path(index,kind())
+	npc_driver.stream_mobile=stream_mobile
 	add_child(npc_driver)
 	npc_driver.sit_in(self)
 
@@ -338,6 +355,8 @@ func has_npc_driver()->bool:
 
 func request_npc_exit()->bool:
 	if not has_npc_driver():return true
+	ensure_visual()
+	npc_driver.set_mobile_visible(true)
 	var candidate:Vector3=driver_door_stand()-global_transform.basis.x*1.6+global_transform.basis.z*1.5
 	var query:=PhysicsShapeQueryParameters3D.new()
 	var shape:=CapsuleShape3D.new()
@@ -356,6 +375,7 @@ func npc_exit_complete()->bool:
 	if not npc_driver.walking:return false
 	var npc:=CityPedestrian.new()
 	npc.character_asset=npc_driver.character_asset
+	npc.stream_mobile=stream_mobile
 	npc.position=(get_parent() as Node3D).to_local(npc_driver.global_position)
 	get_parent().add_child(npc)
 	npc_driver.queue_free()

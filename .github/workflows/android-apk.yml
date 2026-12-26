@@ -196,6 +196,14 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 120 "$GODOT" --headless --path . --script res://scripts/qa_npc_cast.gd 2>&1 | tee /tmp/coast-npc-cast.log
           grep -q 'NPC CAST QA PASSED' /tmp/coast-npc-cast.log
+      - name: Verify staged mobile startup and full-detail streaming
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 150 "$GODOT" --headless --path . --script res://scripts/qa_mobile_startup.gd -- --mobile-qa 2>&1 | tee /tmp/coast-mobile.log
+          grep -q 'MOBILE QA PASSED' /tmp/coast-mobile.log
+          if grep -E 'SCRIPT ERROR|Parse Error|MOBILE QA FAILED' /tmp/coast-mobile.log; then exit 1; fi
       - name: Verify all vehicle rider and driver skeletal poses
         shell: bash
         run: |
@@ -302,6 +310,10 @@ jobs:
           test -s build/coastline-city-debug.apk
           unzip -t build/coastline-city-debug.apk | tail -2
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose build/coastline-city-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree build/coastline-city-debug.apk AndroidManifest.xml > /tmp/coast-manifest.txt
+          grep 'screenOrientation' /tmp/coast-manifest.txt
+          grep -Eq 'screenOrientation.*0x0([^0-9a-f]|$)' /tmp/coast-manifest.txt
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

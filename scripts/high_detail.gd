@@ -15,6 +15,84 @@ const CORNER_BUILDING: String = "res://assets/city_block_corner_building.glb"
 static var model_metrics:Dictionary={}
 static var wheel_metrics:Dictionary={}
 
+# Precomputed from the exact v0.10 approved imported geometry. Runtime
+# never scans every indexed triangle merely to start a mobile session.
+# Desktop regression tests still calculate original bounds independently.
+static func seed_mobile_metrics()->void:
+	if model_metrics.is_empty():
+		model_metrics={
+			"green_sedan":{"scale":2.42450329615383,"lower":-0.30329784750938,"compression":Vector3(1.0,1.0,1.0)},
+			"black_sedan":{"scale":2.47509258104852,"lower":-0.30797797441483,"compression":Vector3(1.0,1.0,1.0)},
+			"silver_sedan_car":{"scale":2.37072660650367,"lower":-0.31258064508438,"compression":Vector3(1.0,1.0,1.0)},
+			"black_suv":{"scale":2.6267535376802,"lower":-0.41596674919128,"compression":Vector3(1.0,1.0,1.0)},
+			"black_crossover_suv":{"scale":2.47609809128803,"lower":-0.3403163254261,"compression":Vector3(1.0,1.0,1.0)},
+			"blue_pickup_truck":{"scale":2.81458290446909,"lower":-0.39357396960258,"compression":Vector3(1.0,1.0,1.0)},
+			"yellow_taxi_cab":{"scale":2.39886880077572,"lower":-0.35700005292892,"compression":Vector3(1.0,1.0,1.0)},
+			"blue_sport_bike_motorcycle":{"scale":1.17409166385068,"lower":-0.64632874727249,"compression":Vector3(1.0,1.0,1.0)},
+			"black_cruiser_motorcycle":{"scale":1.30740059292504,"lower":-0.5354517698288,"compression":Vector3(1.0,1.0,1.0)},
+			"cafe_racer_motorcycle":{"scale":1.21093523474872,"lower":-0.57783567905426,"compression":Vector3(1.0,1.0,1.0)},
+			"blue_motocross_bike":{"scale":1.20061326483122,"lower":-0.66305530071259,"compression":Vector3(1.0,1.0,1.0)},
+			"city_transit_bus":{"scale":5.65052654374498,"lower":-0.35666072368622,"compression":Vector3(1.0,1.0,1.0)},
+			"indian_state_transport_bus":{"scale":6.06877122369436,"lower":-0.30763947963715,"compression":Vector3(0.5066129565239,0.45844545960426,1.0)},
+			"coach_tour_bus":{"scale":6.32795851491019,"lower":-0.3326667547226,"compression":Vector3(1.0,1.0,1.0)},
+			"luxury_sleeper_bus":{"scale":6.49265710952455,"lower":-0.37613990902901,"compression":Vector3(1.0,1.0,1.0)},
+		}
+	if wheel_metrics.is_empty():
+		wheel_metrics={
+			"ApprovedPBR_green_sedan/Wheel_FL_Roll":0.1542833596468,
+			"ApprovedPBR_green_sedan/Wheel_FR_Roll":0.15429784357548,
+			"ApprovedPBR_green_sedan/Wheel_RL_Roll":0.15023270249367,
+			"ApprovedPBR_green_sedan/Wheel_RR_Roll":0.15010243654251,
+			"ApprovedPBR_black_sedan/Wheel_FL_Roll":0.15566647052765,
+			"ApprovedPBR_black_sedan/Wheel_FR_Roll":0.1554998755455,
+			"ApprovedPBR_black_sedan/Wheel_RL_Roll":0.15397796034813,
+			"ApprovedPBR_black_sedan/Wheel_RR_Roll":0.15362301468849,
+			"ApprovedPBR_silver_sedan_car/Wheel_FL_Roll":0.14969876408577,
+			"ApprovedPBR_silver_sedan_car/Wheel_FR_Roll":0.15258064866066,
+			"ApprovedPBR_silver_sedan_car/Wheel_RL_Roll":0.15101088583469,
+			"ApprovedPBR_silver_sedan_car/Wheel_RR_Roll":0.15045331418514,
+			"ApprovedPBR_black_suv/Wheel_FL_Roll":0.17937728762627,
+			"ApprovedPBR_black_suv/Wheel_FR_Roll":0.17996674776077,
+			"ApprovedPBR_black_suv/Wheel_RL_Roll":0.17949947714806,
+			"ApprovedPBR_black_suv/Wheel_RR_Roll":0.17947071790695,
+			"ApprovedPBR_black_crossover_suv/Wheel_FL_Roll":0.16472004354,
+			"ApprovedPBR_black_crossover_suv/Wheel_FR_Roll":0.16531632840633,
+			"ApprovedPBR_black_crossover_suv/Wheel_RL_Roll":0.16266913712025,
+			"ApprovedPBR_black_crossover_suv/Wheel_RR_Roll":0.1629890948534,
+			"ApprovedPBR_blue_pickup_truck/Wheel_FL_Roll":0.17120209336281,
+			"ApprovedPBR_blue_pickup_truck/Wheel_FR_Roll":0.17157396674156,
+			"ApprovedPBR_blue_pickup_truck/Wheel_RL_Roll":0.16487391293049,
+			"ApprovedPBR_blue_pickup_truck/Wheel_RR_Roll":0.16536976397038,
+			"ApprovedPBR_yellow_taxi_cab/Wheel_FL_Roll":0.1630000770092,
+			"ApprovedPBR_yellow_taxi_cab/Wheel_FR_Roll":0.16184240579605,
+			"ApprovedPBR_yellow_taxi_cab/Wheel_RL_Roll":0.16222587227821,
+			"ApprovedPBR_yellow_taxi_cab/Wheel_RR_Roll":0.16259488463402,
+			"ApprovedPBR_blue_sport_bike_motorcycle/Wheel_F_Roll":0.32181480526924,
+			"ApprovedPBR_blue_sport_bike_motorcycle/Wheel_R_Roll":0.32332867383957,
+			"ApprovedPBR_black_cruiser_motorcycle/Wheel_F_Roll":0.29023897647858,
+			"ApprovedPBR_black_cruiser_motorcycle/Wheel_R_Roll":0.29345178604126,
+			"ApprovedPBR_cafe_racer_motorcycle/Wheel_F_Roll":0.31218358874321,
+			"ApprovedPBR_cafe_racer_motorcycle/Wheel_R_Roll":0.3128357231617,
+			"ApprovedPBR_blue_motocross_bike/Wheel_F_Roll":0.3170553445816,
+			"ApprovedPBR_blue_motocross_bike/Wheel_R_Roll":0.31637436151505,
+			"ApprovedPBR_city_transit_bus/Wheel_FL_Roll":0.11888781189919,
+			"ApprovedPBR_city_transit_bus/Wheel_FR_Roll":0.11928510665894,
+			"ApprovedPBR_city_transit_bus/Wheel_RL_Roll":0.11539347469807,
+			"ApprovedPBR_city_transit_bus/Wheel_RR_Roll":0.11566074192524,
+			"ApprovedPBR_indian_state_transport_bus/Wheel_FL_Roll":0.07068412005901,
+			"ApprovedPBR_indian_state_transport_bus/Wheel_FR_Roll":0.07093052566051,
+			"ApprovedPBR_indian_state_transport_bus/Wheel_RL_Roll":0.07108162343502,
+			"ApprovedPBR_indian_state_transport_bus/Wheel_RR_Roll":0.07041473686695,
+			"ApprovedPBR_coach_tour_bus/Wheel_FL_Roll":0.10857920348644,
+			"ApprovedPBR_coach_tour_bus/Wheel_FR_Roll":0.10854272544384,
+			"ApprovedPBR_coach_tour_bus/Wheel_RL_Roll":0.1086667329073,
+			"ApprovedPBR_coach_tour_bus/Wheel_RR_Roll":0.1086667329073,
+			"ApprovedPBR_luxury_sleeper_bus/Wheel_FL_Roll":0.11564669013023,
+			"ApprovedPBR_luxury_sleeper_bus/Wheel_FR_Roll":0.11605861783028,
+			"ApprovedPBR_luxury_sleeper_bus/Wheel_RL_Roll":0.11548227071762,
+			"ApprovedPBR_luxury_sleeper_bus/Wheel_RR_Roll":0.11613991856575,
+		}
+
 static func imported_model(path:String)->Node3D:
 	var model_resource:Resource=load(path)
 	if model_resource is PackedScene:
@@ -142,6 +220,14 @@ static func wheel_data(pivot:Node3D,roll:Node3D)->Dictionary:
 static func paint_vehicle(visual:Node3D,key:String,color:String)->void:
 	# "original" returns original diffuse material. Other colors replace
 	# only the atlas albedo, not its normal or roughness texture.
+	var paint_texture:Texture2D
+	var overrides:Dictionary={}
+	if color!="original":
+		var texture_path:String=VehicleCatalog.paint_path(key,color)
+		if not ResourceLoader.exists(texture_path):
+			push_error("Approved paint map missing: "+texture_path)
+			return
+		paint_texture=load(texture_path) as Texture2D
 	for child:Node in visual.find_children("*","MeshInstance3D",true,false):
 		var instance:MeshInstance3D=child as MeshInstance3D
 		if instance==null or instance.mesh==null:continue
@@ -153,13 +239,12 @@ static func paint_vehicle(visual:Node3D,key:String,color:String)->void:
 			if color=="original":
 				instance.set_surface_override_material(surface,null)
 			elif original is BaseMaterial3D:
-				var texture_path:String=VehicleCatalog.paint_path(key,color)
-				if not ResourceLoader.exists(texture_path):
-					push_error("Approved paint map missing: "+texture_path)
-					continue
-				var new_material:BaseMaterial3D=original.duplicate() as BaseMaterial3D
-				new_material.albedo_texture=load(texture_path)
-				instance.set_surface_override_material(surface,new_material)
+				var id:int=original.get_instance_id()
+				if not overrides.has(id):
+					var new_material:BaseMaterial3D=original.duplicate() as BaseMaterial3D
+					new_material.albedo_texture=paint_texture
+					overrides[id]=new_material
+				instance.set_surface_override_material(surface,overrides[id])
 
 # The original CC0 sedans had all 4 wheels fused into one mesh.
 # The build step splits the ORIGINAL triangles into named wheel pivots; UVs,

@@ -13,6 +13,7 @@ var walking:bool=false
 # skeleton and uses the exact existing driver IK branch.
 var character_asset:String=""
 var fit_ok:bool=false
+var stream_mobile:bool=false
 static var mint_profiles:Dictionary={}
 
 const MINT_ALIASES:Dictionary={
@@ -34,6 +35,10 @@ func _ready()->void:
 	name="VisibleVehicleDriver"
 	if character_asset.is_empty():
 		character_asset=NPCatalog.driver_path(0)
+	if not stream_mobile:_load_visual()
+
+func _load_visual()->void:
+	if not state.is_empty():return
 	state=HighDetail.add_character(self,character_asset)
 	var visual:Node3D=state.get("visual") as Node3D
 	var skeletons:Array[Node]=visual.find_children("*","Skeleton3D",true,false)
@@ -42,12 +47,27 @@ func _ready()->void:
 
 func sit_in(car:CityVehicle)->bool:
 	vehicle=car
+	if state.is_empty():return false
 	global_position=car.driver_seated_root()
 	global_basis=car.body.global_basis
 	var animator:AnimationPlayer=state.get("animator") as AnimationPlayer
 	if animator!=null:animator.pause()
 	fit_ok=seat_pose(skeleton,state.get("visual") as Node3D,car)
 	return fit_ok
+
+func set_mobile_visible(enabled:bool)->void:
+	if not stream_mobile or exiting or walking:return
+	if enabled:
+		if not state.is_empty() or not is_instance_valid(vehicle) or not is_instance_valid(vehicle.visual):return
+		_load_visual()
+		sit_in(vehicle)
+	else:
+		if state.is_empty():return
+		var visual:Node3D=state.get("visual") as Node3D
+		state.clear()
+		skeleton=null
+		if is_instance_valid(visual):visual.free()
+		fit_ok=false
 
 # Solve the actual imported rig, not Euler offsets about the arm's own axis.
 # The source T-pose arms are lateral; a world target and two-bone solution
@@ -342,6 +362,7 @@ static func reset_seat_pose(rig:Skeleton3D,mesh_root:Node3D)->void:
 		rig.force_update_all_bone_transforms()
 
 func begin_step_out(target:Vector3)->void:
+	if state.is_empty() and is_instance_valid(vehicle):set_mobile_visible(true)
 	exiting=true
 	vehicle=null
 	elapsed=0
@@ -351,7 +372,7 @@ func begin_step_out(target:Vector3)->void:
 
 func _physics_process(delta:float)->void:
 	if not exiting:
-		if is_instance_valid(vehicle):
+		if is_instance_valid(vehicle) and not state.is_empty() and is_instance_valid(vehicle.visual):
 			global_position=vehicle.driver_seated_root()
 			global_basis=vehicle.body.global_basis
 		return
