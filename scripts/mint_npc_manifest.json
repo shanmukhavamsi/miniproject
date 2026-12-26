@@ -1,0 +1,437 @@
+[
+  {
+    "slug": "a-pose-male-character",
+    "source": "https://mint.gg/free-3d-models/a-pose-male-character",
+    "url": "https://mint.gg/free-3d-models/download/a-pose-male-character.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "a88ec9e43d56fb97db78e639807868ded73f0136fe0e7282cd8ecd422eaae13b",
+    "bytes": 1429828,
+    "triangles": 19554,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.48838919401168823,
+        -0.9396946430206299,
+        -0.1888764500617981
+      ],
+      [
+        0.4891052842140198,
+        0.9527827501296997,
+        0.19687727093696594
+      ]
+    ],
+    "preview_label": "01  City local",
+    "description": "Dark tee \u2022 light trousers",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "realistic-female-character",
+    "source": "https://mint.gg/free-3d-models/realistic-female-character",
+    "url": "https://mint.gg/free-3d-models/download/realistic-female-character.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "cbafb617fb020e15bad0335db5e1479900d2fe783e0d16297d579f6dc15917ad",
+    "bytes": 1510708,
+    "triangles": 19404,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.3832587003707886,
+        -0.9564782381057739,
+        -0.16814102232456207
+      ],
+      [
+        0.38442522287368774,
+        0.9478250741958618,
+        0.16644851863384247
+      ]
+    ],
+    "preview_label": "02  Casual woman",
+    "description": "Everyday resident",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "man-in-casual-clothes",
+    "source": "https://mint.gg/free-3d-models/man-in-casual-clothes",
+    "url": "https://mint.gg/free-3d-models/download/man-in-casual-clothes.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "b3a25bd422ce6115f305ab94facb96984840ae2df3b081d216796676299f764b",
+    "bytes": 1556244,
+    "triangles": 19330,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.3636152446269989,
+        -0.9580841064453125,
+        -0.1879638135433197
+      ],
+      [
+        0.36398306488990784,
+        0.9489015340805054,
+        0.18784934282302856
+      ]
+    ],
+    "preview_label": "03  Everyday man",
+    "description": "Casual street clothes",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "man-in-denim-jacket",
+    "source": "https://mint.gg/free-3d-models/man-in-denim-jacket",
+    "url": "https://mint.gg/free-3d-models/download/man-in-denim-jacket.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "016a345702bbab63f8ef48e7acfd0d4d8d96474d0a2b84844ff9a7c19e260909",
+    "bytes": 2069916,
+    "triangles": 19470,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.3258959949016571,
+        -0.9551388025283813,
+        -0.18755070865154266
+      ],
+      [
+        0.3259946405887604,
+        0.9482334852218628,
+        0.18691866099834442
+      ]
+    ],
+    "preview_label": "04  Denim local",
+    "description": "Jacket \u2022 jeans",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "woman-in-casual-clothes",
+    "source": "https://mint.gg/free-3d-models/woman-in-casual-clothes",
+    "url": "https://mint.gg/free-3d-models/download/woman-in-casual-clothes.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "81aadb23e9488b11f45644697c95b09cccfad418be7b507cc12ce645f6212457",
+    "bytes": 1565460,
+    "triangles": 18646,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.36541059613227844,
+        -0.9573711156845093,
+        -0.18819990754127502
+      ],
+      [
+        0.3647231161594391,
+        0.9535086154937744,
+        0.18814009428024292
+      ]
+    ],
+    "preview_label": "05  Casual commuter",
+    "description": "Streetwear",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "construction-worker-character",
+    "source": "https://mint.gg/free-3d-models/construction-worker-character",
+    "url": "https://mint.gg/free-3d-models/download/construction-worker-character.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "b0805e431618477731fe3720dab4cfb87407bff14b6536542376c061d8333e0c",
+    "bytes": 2231244,
+    "triangles": 18942,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.37329524755477905,
+        -0.9578361511230469,
+        -0.17874225974082947
+      ],
+      [
+        0.3742784261703491,
+        0.9509866237640381,
+        0.173024982213974
+      ]
+    ],
+    "preview_label": "06  Construction worker",
+    "description": "Site clothing \u2022 hard hat",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "realistic-old-man",
+    "source": "https://mint.gg/free-3d-models/realistic-old-man",
+    "url": "https://mint.gg/free-3d-models/download/realistic-old-man.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "42739e7976fa75a7412db5012de205f4b1256b01e4387150242a28ef7223f6b7",
+    "bytes": 2280884,
+    "triangles": 19880,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.40198758244514465,
+        -0.9514369368553162,
+        -0.21243613958358765
+      ],
+      [
+        0.4010770618915558,
+        0.9535806775093079,
+        0.21163508296012878
+      ]
+    ],
+    "preview_label": "07  Older resident",
+    "description": "Mature face \u2022 grey hair",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "elderly-black-man",
+    "source": "https://mint.gg/free-3d-models/elderly-black-man",
+    "url": "https://mint.gg/free-3d-models/download/elderly-black-man.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "5fe8774bb6a698a7e2202102f5e35be57c50475f4c81b420eb47be298237214b",
+    "bytes": 1794944,
+    "triangles": 19710,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.3654586672782898,
+        -0.9544790387153625,
+        -0.199110746383667
+      ],
+      [
+        0.36616021394729614,
+        0.9521405100822449,
+        0.19819530844688416
+      ]
+    ],
+    "preview_label": "08  Retired resident",
+    "description": "Mature face \u2022 distinct style",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "woman-with-ponytail",
+    "source": "https://mint.gg/free-3d-models/woman-with-ponytail",
+    "url": "https://mint.gg/free-3d-models/download/woman-with-ponytail.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "cbf3d4da5df53f660bdd64870a752454763478d4b180b8ac4e5dbb605a0de4ba",
+    "bytes": 1444344,
+    "triangles": 19604,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.3002927601337433,
+        -0.9469671845436096,
+        -0.2723754048347473
+      ],
+      [
+        0.29725733399391174,
+        0.9490079283714294,
+        0.27629679441452026
+      ]
+    ],
+    "preview_label": "09  Young commuter",
+    "description": "Ponytail \u2022 casual outfit",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "realistic-plus-size-woman",
+    "source": "https://mint.gg/free-3d-models/realistic-plus-size-woman",
+    "url": "https://mint.gg/free-3d-models/download/realistic-plus-size-woman.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "5934d82504e6a07f46c2f19def88f83560fcea99f6d4676d923288e1daa01220",
+    "bytes": 1250400,
+    "triangles": 19364,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.43513166904449463,
+        -0.9581633806228638,
+        -0.22945427894592285
+      ],
+      [
+        0.43463826179504395,
+        0.956292986869812,
+        0.23060446977615356
+      ]
+    ],
+    "preview_label": "10  Everyday woman",
+    "description": "Distinct body shape",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "realistic-young-indian-woman",
+    "source": "https://mint.gg/free-3d-models/realistic-young-indian-woman",
+    "url": "https://mint.gg/free-3d-models/download/realistic-young-indian-woman.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "81ffd14852ba5aa9b86ed8e12b11929e2cf5c99b02be6c99a3df9363e5cb5e66",
+    "bytes": 1613684,
+    "triangles": 19320,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.3269039988517761,
+        -0.9478700160980225,
+        -0.19232529401779175
+      ],
+      [
+        0.3290005922317505,
+        0.9535200595855713,
+        0.19000104069709778
+      ]
+    ],
+    "preview_label": "11  Young Indian woman",
+    "description": "Contemporary style",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "man-in-varsity-jacket",
+    "source": "https://mint.gg/free-3d-models/man-in-varsity-jacket",
+    "url": "https://mint.gg/free-3d-models/download/man-in-varsity-jacket.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "84bdfc040920aa7b800de8f0388359a436434cd0f05ad2a2cb75368d0bcbf8e4",
+    "bytes": 1469480,
+    "triangles": 18928,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.34601783752441406,
+        -0.9460700154304504,
+        -0.188532754778862
+      ],
+      [
+        0.3461230397224426,
+        0.9512611031532288,
+        0.19505466520786285
+      ]
+    ],
+    "preview_label": "12  Varsity local",
+    "description": "Street jacket",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "man-in-shorts",
+    "source": "https://mint.gg/free-3d-models/man-in-shorts",
+    "url": "https://mint.gg/free-3d-models/download/man-in-shorts.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "909849729bc0f5e4383147d1cfc6183b550df03d303b885ac6fd0a546b53adac",
+    "bytes": 1417012,
+    "triangles": 19810,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.35431885719299316,
+        -0.9577906131744385,
+        -0.18959814310073853
+      ],
+      [
+        0.35412681102752686,
+        0.9567677974700928,
+        0.19004449248313904
+      ]
+    ],
+    "preview_label": "13  Beach local",
+    "description": "Shorts \u2022 warm-weather outfit",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "female-athlete-character",
+    "source": "https://mint.gg/free-3d-models/female-athlete-character",
+    "url": "https://mint.gg/free-3d-models/download/female-athlete-character.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "46fb86d068eb1da7c6ec28e8873723794a07645765d91b969d649ed5eb58d69e",
+    "bytes": 1245956,
+    "triangles": 18668,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.34114477038383484,
+        -0.9549815058708191,
+        -0.17732611298561096
+      ],
+      [
+        0.34092381596565247,
+        0.9508917927742004,
+        0.17346861958503723
+      ]
+    ],
+    "preview_label": "14  Fitness local",
+    "description": "Sportswear",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  },
+  {
+    "slug": "man-wearing-glasses",
+    "source": "https://mint.gg/free-3d-models/man-wearing-glasses",
+    "url": "https://mint.gg/free-3d-models/download/man-wearing-glasses.glb",
+    "license": "CC0 1.0 Universal",
+    "sha256": "ac7951f4e2f203be37d1f46b0c5884c3b5d20a0cb06324d31d10b295133da960",
+    "bytes": 1386688,
+    "triangles": 19590,
+    "textures": 3,
+    "skins": 0,
+    "animations": 0,
+    "bounds": [
+      [
+        -0.31649863719940186,
+        -0.9532818794250488,
+        -0.1902281939983368
+      ],
+      [
+        0.3170047998428345,
+        0.9501254558563232,
+        0.18829968571662903
+      ]
+    ],
+    "preview_label": "15  City professional",
+    "description": "Glasses \u2022 everyday clothing",
+    "animated_catalog_url": "https://mint.gg/animated-3d-characters",
+    "listed_in_animated_catalog": true,
+    "static_preview_only": true
+  }
+]

@@ -15,6 +15,10 @@ var car_actions:CarActionController
 var driving_radio:DrivingRadio
 var day_night:CityDayNight
 var living_world:CityLivingWorld
+var pedestrians:Array[CityPedestrian]=[]
+var crowd_lod_elapsed:float=0.0
+const CROWD_ACTIVE_RADIUS:float=142.0
+const CROWD_ACTIVE_CAP:int=32
 
 func _ready() -> void:
 	_add_environment()
@@ -32,6 +36,7 @@ func _ready() -> void:
 	fleet.append(main_car)
 	_spawn_approved_vehicle_fleet()
 	_spawn_people_and_traffic()
+	_update_crowd_lod(player.global_position)
 	day_night.refresh_targets()
 	living_world=CityLivingWorld.new()
 	add_child(living_world)
@@ -77,24 +82,31 @@ func _add_environment() -> void:
 
 
 func _spawn_people_and_traffic() -> void:
-	var rng:=RandomNumberGenerator.new()
-	rng.seed=12771
 	var routes:Array=city.pedestrian_routes
-	for i in range(mini(routes.size(),26)):
+	# Three distinct lanes/phases per curated sidewalk route: 63 real walkers
+	# for the 21-route map. Every NPC is a user-approved Mint character.
+	for i in range(routes.size()):
 		var route:PackedVector3Array=routes[i]
 		if route.size()<2:continue
-		var npc:=CityPedestrian.new()
-		npc.configure_route(route)
-		add_child(npc)
-	if routes.is_empty():
-		for i in range(9):
+		for lane in range(3):
 			var npc:=CityPedestrian.new()
-			var gx:float=float(rng.randi_range(-2,1))*78.0+39.0
-			var gz:float=float(rng.randi_range(-2,1))*78.0+39.0
-			var edge:float=26.0 if rng.randi()%2==0 else -26.0
-			if rng.randi()%2==0:npc.position=Vector3(gx+edge,.22,gz+rng.randf_range(-16,16))
-			else:npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
+			var index:int=NPCatalog.index_for_route(i,lane)
+			npc.npc_index=index
+			npc.character_asset=NPCatalog.path_for_index(index)
+			if index==13 and i>=14 and i<19:
+				npc.walk_clip="Run"
+				npc.walk_speed_multiplier=1.45
+			npc.configure_route(route,[.14,.48,.78][lane],lane==1,[-.63,0.0,.63][lane])
 			add_child(npc)
+			pedestrians.append(npc)
+	if routes.is_empty():
+		for i in range(NPCatalog.KEYS.size()):
+			var npc:=CityPedestrian.new()
+			npc.npc_index=i
+			npc.character_asset=NPCatalog.path_for_index(i)
+			npc.position=Vector3(-26.0+float(i%5)*1.3,.22,-22.0-float(i/5)*3.0)
+			add_child(npc)
+			pedestrians.append(npc)
 	# Every approved model occurs in real moving traffic. Checkerboard loops
 	# keep turning routes separated and provide two groups of equally spaced
 	# vehicles on each loop, rather than rows of stationary showroom cars.
@@ -117,6 +129,23 @@ func _spawn_people_and_traffic() -> void:
 		add_child(npc_car)
 		fleet.append(npc_car)
 
+
+func _update_crowd_lod(focus:Vector3)->void:
+	# Track ejected live drivers too; they join the same crowd budget.
+	for node:Node in get_tree().get_nodes_in_group("pedestrians"):
+		if node is CityPedestrian and not pedestrians.has(node):
+			pedestrians.append(node as CityPedestrian)
+	var nearby:Array[Dictionary]=[]
+	for npc:CityPedestrian in pedestrians:
+		if not is_instance_valid(npc):continue
+		var dist2:float=npc.global_position.distance_squared_to(focus)
+		var limit:float=CROWD_ACTIVE_RADIUS+12.0 if npc.lod_active else CROWD_ACTIVE_RADIUS
+		if dist2<limit*limit:
+			nearby.append({"npc":npc,"d":dist2})
+		else:npc.set_crowd_lod(false)
+	nearby.sort_custom(func(a:Dictionary,b:Dictionary)->bool:return float(a["d"])<float(b["d"]))
+	for i in range(nearby.size()):
+		(nearby[i]["npc"] as CityPedestrian).set_crowd_lod(i<CROWD_ACTIVE_CAP)
 
 func _spawn_approved_vehicle_fleet()->void:
 	# A few usable vehicles in dedicated painted bays, never on moving lanes.
@@ -247,6 +276,10 @@ func _physics_process(delta:float) -> void:
 				hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
 
 	var target_pos:Vector3=main_car.global_position if main_car.driven else player.global_position
+	crowd_lod_elapsed+=delta
+	if crowd_lod_elapsed>=.38:
+		crowd_lod_elapsed=0.0
+		_update_crowd_lod(target_pos)
 	day_night.tick(delta,target_pos,main_car if main_car.driven else null)
 	hud.local_time_label=day_night.clock_text()
 	living_world.tick(delta)

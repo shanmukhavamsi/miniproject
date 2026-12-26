@@ -83,6 +83,17 @@ jobs:
           # loads the fully rigged versions and the separate paint textures.
           find assets/vehicle_fleet -maxdepth 1 -type f -name '*.glb' ! -name '*_wheels.glb' -delete
           rm -f assets/green_sedan.glb assets/black_sedan.glb assets/green_sedan_wheels.glb assets/black_sedan_wheels.glb
+      - name: Generate approved unique hero and animated Mint NPCs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --break-system-packages --quiet pillow numpy scipy
+          if ! test -f /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf; then sudo apt-get update && sudo apt-get install -y fonts-dejavu-core; fi
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 scripts/prepare_hero_style.py
+          test -s assets/coastline_hero.glb
+          # The free static Mint data is downloaded from the exact approved manifest.
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python3 scripts/prepare_mint_npcs.py
+          test "$(find assets/npcs -maxdepth 1 -name '*.glb' | wc -l)" -eq 15
       - name: Install Godot editor and templates
         shell: bash
         run: |
@@ -178,6 +189,13 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 100 "$GODOT" --headless --path . --script res://scripts/qa_city_world.gd 2>&1 | tee /tmp/coast-world.log
           grep -q 'CITY WORLD QA PASSED' /tmp/coast-world.log
+      - name: Verify 63-person crowd, all 15 approved Mint models and unique hero
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 120 "$GODOT" --headless --path . --script res://scripts/qa_npc_cast.gd 2>&1 | tee /tmp/coast-npc-cast.log
+          grep -q 'NPC CAST QA PASSED' /tmp/coast-npc-cast.log
       - name: Verify all vehicle rider and driver skeletal poses
         shell: bash
         run: |
@@ -238,6 +256,20 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_city_visual.gd 2>&1 | tee /tmp/coast-city-visual.log
           grep -q 'CITY VISUAL QA PASSED' /tmp/coast-city-visual.log
+      - name: Render all 15 approved Mint characters in actual walk animation
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_npc_visual.gd 2>&1 | tee /tmp/coast-npc-visual.log
+          grep -q 'NPC VISUAL QA PASSED' /tmp/coast-npc-visual.log
+      - name: Render 15 distinct approved NPCs in actual driver and rider poses
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_npc_driver_visual.gd 2>&1 | tee /tmp/coast-npc-seated.log
+          grep -q 'NPC DRIVER VISUAL QA PASSED' /tmp/coast-npc-seated.log
       - name: Upload visual regression evidence
         uses: actions/upload-artifact@v4
         if: always()

@@ -8,6 +8,7 @@ No procedural fallback is substituted for the approved textured surfaces.
 from __future__ import annotations
 import pathlib
 import urllib.request
+import time
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/"assets"/"materials"
@@ -28,10 +29,17 @@ for short,(repo,material,kinds) in MATERIALS.items():
              +"/main/"+material+"/1K-JPG/"+asset_name)
         print("Downloading verified CC0 map:",url,flush=True)
         request=urllib.request.Request(url,headers={"User-Agent":"Coastline-City/0.3"})
-        with urllib.request.urlopen(request,timeout=30) as response:
-            data=response.read(12000000)
-        if len(data)<15000 or data[:3]!=b"\xff\xd8\xff":
-            raise RuntimeError("Invalid 1K JPG PBR map: "+url)
+        for attempt in range(5):
+            try:
+                with urllib.request.urlopen(request,timeout=30) as response:
+                    data=response.read(12000000)
+                if len(data)<15000 or data[:3]!=b"\xff\xd8\xff":
+                    raise RuntimeError("Invalid 1K JPG PBR map: "+url)
+                break
+            except Exception as exc:
+                if attempt==4:raise
+                print("Retry PBR texture",attempt+1,str(exc),flush=True)
+                time.sleep(min(16,2**attempt))
         dest.write_bytes(data)
         print("Saved",dest,len(data),"bytes",flush=True)
 (OUT/"CREDITS.txt").write_text(

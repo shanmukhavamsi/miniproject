@@ -398,7 +398,7 @@ func _draw_settings(s:Vector2,u:float,font:Font)->void:
 	_draw_center_text(left.get_center(),"DONE" if customize_mode else "EDIT BUTTONS",17*u)
 	_draw_center_text(right.get_center(),"RESET DEFAULT",17*u)
 	_draw_center_text(bottom.get_center(),"RESUME GAME",16*u)
-	draw_string(font,Vector2(26*u,s.y-35*u),"Casual Man & Street Runner by vinish.dev (CC BY 4.0) | CC0 cars & buildings: mint.gg | PBR: ambientCG",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("bfcfc7"))
+	draw_string(font,Vector2(26*u,s.y-35*u),"Hero & NPC animation source: vinish.dev (CC BY 4.0) | CC0 NPCs, cars & buildings: mint.gg | PBR: ambientCG",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("bfcfc7"))
 
 func _draw_steer_arrow(p:Vector2,dir_:int,u:float)->void:
 	# White arrow shape with dark circular boundary, based on reference controls.

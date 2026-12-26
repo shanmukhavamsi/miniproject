@@ -323,6 +323,13 @@ func cancel_boarding()->void:
 func occupy_with_npc()->void:
 	if is_instance_valid(npc_driver):return
 	npc_driver=VehicleOccupant.new()
+	var index:int=0
+	var specs:Array[Dictionary]=VehicleCatalog.all_specs()
+	for i:int in range(specs.size()):
+		if str(specs[i]["key"])==vehicle_key:
+			index=i
+			break
+	npc_driver.character_asset=NPCatalog.driver_path(index,kind())
 	add_child(npc_driver)
 	npc_driver.sit_in(self)
 
@@ -348,7 +355,7 @@ func npc_exit_complete()->bool:
 	if not has_npc_driver():return true
 	if not npc_driver.walking:return false
 	var npc:=CityPedestrian.new()
-	npc.character_asset=HighDetail.MAN
+	npc.character_asset=npc_driver.character_asset
 	npc.position=(get_parent() as Node3D).to_local(npc_driver.global_position)
 	get_parent().add_child(npc)
 	npc_driver.queue_free()

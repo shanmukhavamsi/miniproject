@@ -20,12 +20,33 @@ var walk_route:PackedVector3Array=PackedVector3Array()
 var walk_index:int=0
 var walk_direction:int=1
 var pause_at_waypoint:float=0.0
+var walk_clip:String="Walk"
+var npc_index:int=0
+var lod_active:bool=true
+var capsule_node:CollisionShape3D
+var walk_speed_multiplier:float=1.0
 
-func configure_route(points:PackedVector3Array)->void:
+func configure_route(points:PackedVector3Array,start_fraction:float=0.0,reverse:bool=false,lane_offset:float=0.0)->void:
 	walk_route=points.duplicate()
+	if walk_route.size()>1 and absf(lane_offset)>.001:
+		var tangent:Vector3=(walk_route[1]-walk_route[0]).normalized()
+		var lateral:=Vector3(-tangent.z,0,tangent.x)*lane_offset
+		for i in range(walk_route.size()):walk_route[i]+=lateral
+	if reverse:walk_route.reverse()
 	walk_index=0
 	walk_direction=1
-	if walk_route.size()>0:position=walk_route[0]
+	if walk_route.size()>1:
+		position=walk_route[0].lerp(walk_route[1],clampf(start_fraction,0.0,.90))
+	elif walk_route.size()==1:position=walk_route[0]
+
+func set_crowd_lod(enabled:bool)->void:
+	if lod_active==enabled:return
+	lod_active=enabled
+	if is_instance_valid(model):model.visible=enabled
+	var animator:AnimationPlayer=anim_state.get("animator") as AnimationPlayer
+	if animator!=null:animator.active=enabled
+	if is_instance_valid(capsule_node):capsule_node.set_deferred("disabled",not enabled)
+	set_physics_process(enabled)
 
 
 func _ready()->void:
@@ -33,21 +54,23 @@ func _ready()->void:
 	add_to_group("pedestrians")
 	rng.seed=int(absf(global_position.x*918+global_position.z*327))+1024
 	home=global_position
-	speed=rng.randf_range(.85,1.43)
+	speed=rng.randf_range(.91,1.38)*walk_speed_multiplier
 	floor_snap_length=.22
 	var shape:=CollisionShape3D.new()
+	capsule_node=shape
 	shape.position=Vector3(0,.91,0)
 	var capsule:=CapsuleShape3D.new()
-	capsule.radius=.31
+	capsule.radius=.25
 	capsule.height=1.8
 	shape.shape=capsule
 	add_child(shape)
 	model=Node3D.new()
 	model.name="DetailedPedestrian"
 	add_child(model)
-	var chosen:String=character_asset if character_asset!="" else (HighDetail.RUNNER if rng.randi()%2==0 else HighDetail.MAN)
+	var chosen:String=character_asset if character_asset!="" else NPCatalog.path_for_index(npc_index)
+	character_asset=chosen
 	anim_state=HighDetail.add_character(model,chosen)
-	HighDetail.play_clip(anim_state,"Walk")
+	HighDetail.play_clip(anim_state,walk_clip)
 	_find_dest()
 
 func _find_dest()->void:
@@ -78,13 +101,14 @@ func _physics_process(delta:float)->void:
 		velocity.z=knockback.z
 		knockback=knockback.move_toward(Vector3.ZERO,delta*13)
 		move_and_slide()
+		if stun_time<=0:HighDetail.play_clip(anim_state,walk_clip,.15)
 		return
 	if pause_at_waypoint>0.0:
 		pause_at_waypoint-=delta
 		velocity.x=0
 		velocity.z=0
 		move_and_slide()
-		if pause_at_waypoint<=0:HighDetail.play_clip(anim_state,"Walk",.2)
+		if pause_at_waypoint<=0:HighDetail.play_clip(anim_state,walk_clip,.2)
 		return
 	var diff:Vector3=destination-global_position
 	diff.y=0

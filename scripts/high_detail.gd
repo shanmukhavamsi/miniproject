@@ -7,6 +7,7 @@ class_name HighDetail
 const GREEN: String = "res://assets/green_sedan_rigged.glb"
 const BLACK: String = "res://assets/black_sedan_rigged.glb"
 const MAN: String = "res://assets/casual_man.glb"
+const HERO: String = "res://assets/coastline_hero.glb"
 const RUNNER: String = "res://assets/street_runner.glb"
 const CITY_BUILDING: String = "res://assets/realistic_city_building.glb"
 const CORNER_BUILDING: String = "res://assets/city_block_corner_building.glb"
@@ -216,6 +217,7 @@ static func has_valid_door_rig(visual:Node3D)->bool:
 static func add_character(parent:Node3D,path:String)->Dictionary:
 	var visual:Node3D=imported_model(path)
 	visual.name="ImportedRiggedHuman"
+	visual.set_meta("character_asset",path)
 	# Site specifies metres, ground at Y=0, face +Z.
 	# Godot gameplay uses -Z as character forward.
 	visual.rotation.y=PI

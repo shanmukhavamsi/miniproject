@@ -32,7 +32,7 @@ func _ready()->void:
 	model=Node3D.new()
 	model.name="RealHumanCharacterRoot"
 	add_child(model)
-	character_state=HighDetail.add_character(model,HighDetail.MAN)
+	character_state=HighDetail.add_character(model,HighDetail.HERO)
 	HighDetail.play_clip(character_state,"Idle")
 	var visual:Node3D=character_state["visual"] as Node3D
 	var skeletons:Array[Node]=visual.find_children("*","Skeleton3D",true,false)

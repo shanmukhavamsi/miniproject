@@ -76,7 +76,7 @@ func _verify(car:CityVehicle,rig:Skeleton3D,label:String)->bool:
 		var ankle_err:float=ankle.distance_to(car.driver_ankle_target(side_))
 		print("LIMB ",label," ",side," wrist error ",wrist_err," ankle error ",ankle_err," world wrist ",car.body.to_local(wrist)," target ",car.body.to_local(car.driver_wrist_target(side_)))
 		if car.kind()=="car":
-			var sole:Vector3=ankle-car.body.global_basis.y.normalized()*.08
+			var sole:Vector3=VehicleOccupant.sole_point(rig,side+"Foot",car.body.global_basis.y.normalized())
 			var floor_gap:float=_shoe_floor_clearance(car,sole)
 			print("FLOOR ",label," ",side," actual mesh clearance ",floor_gap)
 			if floor_gap<-.015:
@@ -102,7 +102,12 @@ func _test()->void:
 		scene.add_child(car)
 		car.occupy_with_npc()
 		await process_frame
-		if not _verify(car,car.npc_driver.skeleton,key+" NPC"):
+		var driver:VehicleOccupant=car.npc_driver
+		if driver==null or not VehicleOccupant.is_mint_rig(driver.skeleton) or not driver.fit_ok or not driver.character_asset.begins_with("res://assets/npcs/"):
+			fail(key+" lacks a fitted approved new NPC driver")
+			return
+		print("APPROVED NPC DRIVER ",key," ",driver.character_asset," fit error ",driver.skeleton.get_meta("mint_seat_error",999.0))
+		if not _verify(car,driver.skeleton,key+" NPC"):
 			return
 		car.npc_driver.queue_free()
 		car.npc_driver=null
