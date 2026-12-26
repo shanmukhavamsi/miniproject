@@ -24,6 +24,8 @@ func _ready()->void:
 	HighDetail.paint_vehicle(visual,vehicle_key,paint_key)
 	if vehicle_key=="green_sedan" or vehicle_key=="black_sedan":
 		wheel_rig=HighDetail.car_wheel_nodes(visual)
+	else:
+		wheel_rig=HighDetail.fleet_wheel_nodes(visual,str(spec["kind"]))
 	max_speed=5.7 if spec["kind"]=="bus" else (9.1 if spec["kind"]=="car" else 8.0)
 	hull=BoxShape3D.new()
 	var w:float=float(spec["width"])
@@ -73,7 +75,7 @@ func _physics_process(delta:float)->void:
 				stationary_time+=delta
 			else:
 				stationary_time=0
-	HighDetail.animate_wheels(wheel_rig,speed*float(direction_)*delta,0.0,delta)
+	HighDetail.animate_wheels(wheel_rig,speed*float(direction_)*delta,0.0,delta,.68 if vehicle_key.contains("bus") else .36)
 	# Recycle only outside the playable district, never through a nearby player.
 	if travel_axis==0:
 		if position.z>185.0:position.z=-185.0
