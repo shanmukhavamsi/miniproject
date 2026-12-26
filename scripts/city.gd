@@ -86,7 +86,7 @@ func _pbr_ground(kind:String,tint:Color,tiling:float)->StandardMaterial3D:
 	if ResourceLoader.exists(path+"normal.jpg"):
 		m.normal_enabled=true
 		m.normal_texture=load(path+"normal.jpg")
-	m.normal_scale=.55
+	m.normal_scale=.23
 	if ResourceLoader.exists(path+"roughness.jpg"):
 		m.roughness_texture=load(path+"roughness.jpg")
 	m.uv1_triplanar=true
@@ -254,31 +254,45 @@ func _palm(parent:Node3D,p:Vector3,h:float)->void:
 	var root:=Node3D.new()
 	root.position=p
 	parent.add_child(root)
-	for seg in range(5):
-		var y:float=h*float(seg)/5
-		CityArt.mesh_cylinder(root,Vector3(sin(y*.12)*.2,y+h/10,0),.13,.25,h/5,mats["wood"],8)
-	for k in range(8):
-		var a:float=float(k)*TAU/8
-		var surf:=SurfaceTool.new()
-		surf.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var pts:Array[Vector3]=[]
-		for step in range(7):
-			var t:float=float(step)/6
-			pts.append(Vector3(sin(a)*3.65*t,h+.6*sin(t*PI)-1.55*t*t,cos(a)*3.65*t))
-		for s in range(6):
-			var d:Vector3=Vector3(cos(a),0,-sin(a))
-			var w0:float=.42*sin(float(s)/6*PI)
-			var w1:float=.42*sin(float(s+1)/6*PI)
-			for v in [pts[s]+d*w0,pts[s]-d*w0,pts[s+1]+d*w1,pts[s+1]+d*w1,pts[s]-d*w0,pts[s+1]-d*w1]:
-				surf.set_normal(Vector3.UP)
-				surf.add_vertex(v)
-		var mi:=MeshInstance3D.new()
-		mi.mesh=surf.commit()
-		mi.material_override=mats["leaf"] if k%3==0 else mats["leaf_bright"]
-		mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(mi)
-	CityArt.mesh_sphere(root,Vector3(0,h,0),Vector3(.75,.5,.75),mats["wood"])
-	CityArt.add_collision(root,Vector3(0,h*.5,0),Vector3(.43,h,.43))
+	var sway:float=rand.randf_range(-.40,.40)
+	for seg in range(8):
+		var t:float=(float(seg)+.5)/8.0
+		var radius:float=lerpf(.23,.125,t)
+		CityArt.mesh_cylinder(root,Vector3(sway*t*t,h*t,0),radius*.94,radius,h/8+.015,mats["wood"],10)
+	var surface:=SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var foliage:=CityArt.material(Color("#3c7356"),.95)
+	foliage.cull_mode=BaseMaterial3D.CULL_DISABLED
+	for k in range(11):
+		var a_:float=float(k)*TAU/11.0+rand.randf_range(-.18,.18)
+		var axis:=Vector3(sin(a_),0,cos(a_))
+		var side_axis:=Vector3(cos(a_),0,-sin(a_))
+		var span:float=rand.randf_range(2.7,3.9)
+		var arc:float=rand.randf_range(.55,1.15)
+		var drop:float=rand.randf_range(1.05,2.05)
+		for step in range(1,12):
+			var t:float=float(step)/12.0
+			var next_t:float=t+.065
+			var stem:Vector3=Vector3(sway,h,0)+axis*span*t+Vector3.UP*(arc*sin(t*PI)-drop*t*t)
+			var aft:Vector3=Vector3(sway,h,0)+axis*span*next_t+Vector3.UP*(arc*sin(next_t*PI)-drop*next_t*next_t)
+			var width_:float=.08*sin(t*PI)
+			for v:Vector3 in [stem-side_axis*width_,stem+side_axis*width_,aft-side_axis*width_*.8,aft-side_axis*width_*.8,stem+side_axis*width_,aft+side_axis*width_*.8]:
+				surface.add_vertex(v)
+			for side in [-1.0,1.0]:
+				var length_:float=(.19+.85*sin(t*PI))*rand.randf_range(.88,1.05)
+				var tip:Vector3=stem+side_axis*side*length_+axis*length_*.54-Vector3.UP*(.10+length_*.31)
+				var mid:Vector3=stem.lerp(tip,.55)+Vector3.UP*.055
+				var blade:float=.095*sin(t*PI)+.025
+				for v:Vector3 in [stem,mid-axis*blade,tip,stem,tip,mid+axis*blade]:
+					surface.add_vertex(v)
+	surface.generate_normals()
+	var leaves:=MeshInstance3D.new()
+	leaves.mesh=surface.commit()
+	leaves.material_override=foliage
+	leaves.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(leaves)
+	CityArt.mesh_sphere(root,Vector3(sway,h,0),Vector3(.46,.36,.46),mats["wood"])
+	CityArt.add_collision(root,Vector3(0,h*.5,0),Vector3(.47,h,.47))
 
 func _decorate()->void:
 	for i in range(-2,3):
@@ -293,6 +307,8 @@ func _decorate()->void:
 func _streetlight(pos:Vector3)->void:
 	var root:=Node3D.new()
 	root.position=pos
+	var local_x:float=fposmod(pos.x+39.0,78.0)-39.0
+	if local_x>0:root.rotation.y=PI
 	add_child(root)
 	CityArt.mesh_cylinder(root,Vector3(0,3.7,0),.075,.15,7.4,mats["steel"],8)
 	CityArt.add_collision(root,Vector3(0,3.7,0),Vector3(.27,7.4,.27))
@@ -301,18 +317,17 @@ func _streetlight(pos:Vector3)->void:
 	bulb.add_to_group("night_emissives")
 	_night_lamp_counter+=1
 	# Keep mobile light count modest; all fixtures still glow at night.
-	if _night_lamp_counter%4==0:
-		var light:=SpotLight3D.new()
-		light.position=Vector3(2.34,7.18,0)
-		light.rotation.x=-PI*.5
-		light.spot_range=19.0
-		light.spot_angle=56.0
-		light.light_energy=.8
-		light.light_color=Color("ffe8b0")
-		light.shadow_enabled=false
-		light.visible=false
-		light.add_to_group("night_lights")
-		root.add_child(light)
+	var light:=SpotLight3D.new()
+	light.position=Vector3(2.34,7.18,0)
+	light.rotation.x=-PI*.5
+	light.spot_range=19.0
+	light.spot_angle=56.0
+	light.light_energy=.8
+	light.light_color=Color("ffe8b0")
+	light.shadow_enabled=false
+	light.visible=false
+	light.add_to_group("night_lights")
+	root.add_child(light)
 
 func _traffic_light(pos:Vector3)->void:
 	var root:=Node3D.new()
@@ -454,7 +469,7 @@ func _coastal_geography()->void:
 	# Water is visible all around the three landmasses. Bridge decks are real
 	# flat collision surfaces, permitting existing non-rigidbody driving.
 	var plane:=PlaneMesh.new()
-	plane.size=Vector2(1450,1450)
+	plane.size=Vector2(2900,2900)
 	var water:=MeshInstance3D.new()
 	water.name="OceanWithShoreFoam"
 	water.mesh=plane
@@ -498,22 +513,30 @@ float dist_box(vec2 p,vec2 center,vec2 half_size){
 	vec2 d=abs(p-center)-half_size;
 	return length(max(d,vec2(0.0)));
 }
+float hash_wave(vec2 p){
+	return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
+}
+float ripple_noise(vec2 p){
+	vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+	return mix(mix(hash_wave(i),hash_wave(i+vec2(1.,0.)),f.x),mix(hash_wave(i+vec2(0.,1.)),hash_wave(i+vec2(1.,1.)),f.x),f.y);
+}
 void vertex(){ coast_pos=(MODEL_MATRIX*vec4(VERTEX,1.0)).xz; }
 void fragment(){
 	float d=min(dist_box(coast_pos,vec2(5.,0.),vec2(190.,182.)),
 		min(dist_box(coast_pos,vec2(-301.5,0.),vec2(80.5,109.)),
 			dist_box(coast_pos,vec2(78.,278.),vec2(90.,54.))));
-	float ripple=sin(coast_pos.x*.34+coast_pos.y*.21+TIME*.88)*.055+
-		sin(coast_pos.x*.16-coast_pos.y*.39+TIME*.64)*.045+
-		sin(coast_pos.x*.83+coast_pos.y*.52-TIME*1.4)*.014;
-	float shallow=exp(-d*.048);
-	vec3 sea=mix(vec3(.025,.18,.29),vec3(.16,.57,.62),shallow);
-	float foam=pow(max(0.,sin(d*1.20-TIME*.8+sin(coast_pos.y*.14)*.6)),8.)*
-		exp(-d*.37)*.48;
-	ALBEDO=mix(sea+vec3(ripple),vec3(.78,.88,.86),foam);
-	ROUGHNESS=.24;
-	SPECULAR=.65;
-	NORMAL=normalize(NORMAL+vec3(ripple*.5,0.,ripple*.45));
+	// Warped, irregular parallel wave crests break up the former grid.
+	float wind=ripple_noise(coast_pos*.045+vec2(TIME*.023,-TIME*.012));
+	float crest=sin(dot(coast_pos,vec2(.16,.34))+wind*5.3-TIME*.69);
+	float secondary=sin(dot(coast_pos,vec2(-.29,.21))+wind*3.7+TIME*.47);
+	float ripple=(crest*.65+secondary*.35)*.028;
+	float shallow=exp(-d*.035);
+	vec3 sea=mix(vec3(.018,.085,.13),vec3(.035,.21,.22),shallow);
+	float foam=pow(max(0.,sin(d*.91-TIME*.68+wind*4.)),10.)*exp(-d*.42)*.26;
+	ALBEDO=mix(sea*(.96+ripple*1.1),vec3(.38,.53,.53),foam);
+	ROUGHNESS=.38;
+	SPECULAR=.43;
+	NORMAL=normalize(NORMAL+vec3(ripple*.18,0.,ripple*.13));
 }
 """
 	var mat:=ShaderMaterial.new()

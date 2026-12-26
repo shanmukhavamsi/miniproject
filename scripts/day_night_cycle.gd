@@ -61,7 +61,7 @@ func _ready()->void:
 	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled=true
 	env.fog_sky_affect=.08
-	env.fog_light_energy=.85
+	env.fog_light_energy=.30
 	add_child(world)
 	sun=DirectionalLight3D.new()
 	sun.name="Sun"
@@ -127,14 +127,14 @@ func _apply_palette()->void:
 	var moon_dir:Vector3=-sun_dir
 	_aim_directional(sun,sun_dir)
 	_aim_directional(moon,moon_dir)
-	sun.light_energy=sunlight
+	sun.light_energy=sunlight*.76
 	sun.light_color=colors[4]
 	sun.shadow_enabled=sunlight>.07
-	moon.light_energy=night_level*.15
+	moon.light_energy=night_level*.14
 	world.environment.ambient_light_color=colors[5]
-	world.environment.ambient_light_energy=ambient
-	world.environment.fog_density=fog
-	world.environment.fog_light_color=colors[1].lerp(colors[0],.18)
+	world.environment.ambient_light_energy=ambient*.72
+	world.environment.fog_density=fog*.39
+	world.environment.fog_light_color=colors[1].lerp(colors[0],.35).darkened(.15)
 	atmosphere.set_shader_parameter("top_color",colors[0])
 	atmosphere.set_shader_parameter("horizon_color",colors[1])
 	atmosphere.set_shader_parameter("ground_color",colors[2])

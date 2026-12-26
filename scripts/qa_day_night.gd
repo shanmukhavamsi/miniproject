@@ -69,7 +69,7 @@ func _test()->void:
 		return
 	cycle.set_hour(12.0)
 	var direction_noon:Vector3=cycle.atmosphere.get_shader_parameter("sun_direction")
-	if direction_noon.y<.80 or cycle.sun.light_energy<.95 or not cycle.sun.shadow_enabled:
+	if direction_noon.y<.80 or cycle.sun.light_energy<.80 or not cycle.sun.shadow_enabled:
 		_fail("daytime sun height or illuminated shadows")
 		return
 	if _visible(lamp_nodes)!=0 or _visible(beams)!=0 or mat.emission_energy_multiplier>.08:

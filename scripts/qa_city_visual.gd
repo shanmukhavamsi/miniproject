@@ -17,11 +17,11 @@ func _test()->void:
 	var camera:Camera3D=game.camera
 	camera.far=1500
 	var views:Array[Dictionary]=[
-		{"name":"city_overview_day","hour":12.0,"eye":Vector3(365,460,470),"target":Vector3(-20,0,25),"fov":62.0},
+		{"name":"city_overview_day","hour":12.0,"eye":Vector3(305,390,415),"target":Vector3(-20,0,25),"fov":60.0},
 		{"name":"city_hotel_boulevard_morning","hour":7.1,"eye":Vector3(149,4.8,88),"target":Vector3(142,6,-30),"fov":70.0},
 		{"name":"city_downtown_day","hour":12.0,"eye":Vector3(-10,6,139),"target":Vector3(-30,17,30),"fov":66.0},
 		{"name":"city_beach_sunset","hour":18.1,"eye":Vector3(184,8,118),"target":Vector3(20,9,-15),"fov":63.0},
-		{"name":"city_night_street","hour":22.0,"eye":Vector3(149,5,-65),"target":Vector3(145,12,76),"fov":68.0},
+		{"name":"city_night_street","hour":22.0,"eye":Vector3(148,5,83),"target":Vector3(143,10,-26),"fov":68.0},
 		{"name":"city_west_airport","hour":14.0,"eye":Vector3(-315,58,138),"target":Vector3(-300,0,0),"fov":62.0},
 		{"name":"city_south_harbor","hour":17.2,"eye":Vector3(110,48,373),"target":Vector3(48,0,270),"fov":65.0}
 	]
