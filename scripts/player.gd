@@ -48,8 +48,8 @@ func _play_motion(name_:String)->void:
 
 func tick_motion(delta:float,walk_input:Vector2,camera_yaw:float,sprint:bool,jump:bool)->void:
 	if is_driving or is_transitioning:return
-	var forward:=Vector3(sin(camera_yaw),0,-cos(camera_yaw))
-	var right:=Vector3(cos(camera_yaw),0,sin(camera_yaw))
+	var forward:=HighDetail.forward_for_yaw(camera_yaw)
+	var right:=HighDetail.right_for_yaw(camera_yaw)
 	var dir:Vector3=forward*-walk_input.y+right*walk_input.x
 	if dir.length()>1.0:dir=dir.normalized()
 	var speed:float=sprint_speed if sprint else walk_speed
