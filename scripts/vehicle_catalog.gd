@@ -54,7 +54,7 @@ static func all_specs()->Array[Dictionary]:
 static func model_path(key:String)->String:
 	if key=="green_sedan":return HighDetail.GREEN
 	if key=="black_sedan":return HighDetail.BLACK
-	return "res://assets/vehicle_fleet/"+key+".glb"
+	return "res://assets/vehicle_fleet/"+key+"_wheels.glb"
 
 static func paint_path(key:String,shade:String)->String:
 	return "res://assets/vehicle_paints/"+key+"_"+shade+".jpg"
