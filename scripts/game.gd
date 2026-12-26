@@ -108,6 +108,7 @@ func _spawn_people_and_traffic() -> void:
 			npc_car.direction_=1 if i%4==1 else -1
 			npc_car.rotation.y=-PI*.5 if npc_car.direction_==1 else PI*.5
 		add_child(npc_car)
+		fleet.append(npc_car)
 
 
 func _spawn_approved_vehicle_fleet()->void:
@@ -142,7 +143,8 @@ func _closest_approved_vehicle(max_distance:float)->CityVehicle:
 	var distance_:float=max_distance
 	for vehicle:CityVehicle in fleet:
 		if not is_instance_valid(vehicle):continue
-		if not vehicle.is_car_stopped():continue
+		if vehicle.driven or vehicle.boarding_reserved:continue
+		if not vehicle.is_car_stopped() and not (vehicle is CityTraffic):continue
 		var here:float=player.global_position.distance_to(vehicle.driver_door_stand())
 		if here<distance_:
 			nearest=vehicle
@@ -169,7 +171,7 @@ func _on_car_action_refused(reason:String)->void:
 
 func _on_player_attack_impact(kind:String)->void:
 	if player.is_driving or player.is_transitioning:return
-	var facing:Vector3=Vector3(sin(player.model.global_rotation.y),0,-cos(player.model.global_rotation.y))
+	var facing:Vector3=-player.model.global_transform.basis.z.normalized()
 	for target:Node in get_tree().get_nodes_in_group("pedestrians"):
 		var npc:CityPedestrian=target as CityPedestrian
 		if npc==null:continue
@@ -205,7 +207,7 @@ func _physics_process(delta:float) -> void:
 				if car_actions.begin_enter():
 					hud.objective="BOARDING "+main_car.get_vehicle_name().to_upper()
 			else:
-				hud.objective="MOVE CLOSER TO A PARKED VEHICLE"
+				hud.objective="MOVE CLOSER TO A VEHICLE"
 	if hud.take_paint():
 		var paint_target:CityVehicle=main_car if player.is_driving else _closest_approved_vehicle(9.0)
 		if paint_target!=null:
@@ -236,18 +238,15 @@ func _physics_process(delta:float) -> void:
 	var movement:Vector2=hud.get_move_vector()
 	if main_car.driven:
 		main_car.tick_drive(delta,movement,hud.brake_held)
-		if main_car.is_bike():
-			player.global_position=main_car.driver_seat_pos()+Vector3(0,-.45,0)
-			player.visible=true
-			player.model.global_rotation.y=main_car.global_rotation.y
-		else:
-			player.global_position=main_car.global_position+Vector3(0,.5,0)
-			player.visible=false
+		player.global_position=main_car.driver_seated_root()
+		player.visible=true
+		player.model.global_rotation.y=main_car.global_rotation.y
 		car_manual_orbit_timer=maxf(0.0,car_manual_orbit_timer-delta)
 		if car_manual_orbit_timer<=0.0:
 			yaw=lerp_angle(yaw,main_car.rotation.y,clampf(delta*5.1,0,1))
 	else:
-		main_car.tick_drive(delta,Vector2.ZERO,false)
+		if not (main_car is CityTraffic and (main_car as CityTraffic).autonomous):
+			main_car.tick_drive(delta,Vector2.ZERO,false)
 		if not car_actions.busy():
 			player.tick_motion(delta,movement,yaw,hud.sprint_held or Input.is_action_pressed("sprint"),hud.take_jump())
 		if not car_actions.busy() and player.attack_kind=="" and elapsed>5:
@@ -257,7 +256,7 @@ func _physics_process(delta:float) -> void:
 				hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
 
 	var target_pos:Vector3=main_car.global_position if main_car.driven else player.global_position
-	var forward:Vector3=Vector3(sin(yaw),0,-cos(yaw))
+	var forward:Vector3=HighDetail.forward_for_yaw(yaw)
 	var distance_:float=(6.1 if camera_near else 9.0) if main_car.driven else 5.8
 	var lift:float=(3.25 if camera_near else 4.1) if main_car.driven else 3.5
 	var cam_target:Vector3=target_pos-forward*distance_+Vector3.UP*(lift+pitch*4.0)
