@@ -153,7 +153,12 @@ jobs:
           set -o pipefail
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 50 "$GODOT" --headless --path . --quit-after 25 2>&1 | tee /tmp/coast-startup.log
-          if grep -Ei 'SCRIPT ERROR|Parse Error|Invalid call|ERROR:' /tmp/coast-startup.log; then
+          # Godot 4.8's *dummy* renderer can emit a null-material warning
+          # from material_storage.cpp while headless. All imported PBR meshes
+          # are tested separately in qa_fleet.gd; filter ONLY that exact dummy
+          # backend warning. Keep rejecting gameplay and script errors.
+          grep -v -e 'ERROR: Parameter "material" is null.' -e 'at: material_get_instance_shader_parameters (servers/rendering/dummy/storage/material_storage.cpp' /tmp/coast-startup.log > /tmp/coast-startup-filtered.log || true
+          if grep -Ei 'SCRIPT ERROR|Parse Error|Invalid call|ERROR:' /tmp/coast-startup-filtered.log; then
             exit 1
           fi
       - name: Export signed Android debug APK
