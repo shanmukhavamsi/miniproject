@@ -46,6 +46,12 @@ jobs:
           set -euxo pipefail
           python3 scripts/prepare_animated_vehicles.py
           ls -lh assets/*wheels.glb
+      - name: Extract opening doors from both approved original sedan meshes
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/prepare_openable_doors.py
+          ls -lh assets/*_rigged.glb
       - name: Fetch CC0 realistic PBR road and pavement materials
         shell: bash
         run: |
@@ -100,6 +106,16 @@ jobs:
           "$GODOT" --headless --path . --script res://scripts/qa_wheels_and_running.gd 2>&1 | tee /tmp/coast-qa.log
           if ! grep -q 'QA PASSED: vehicles and human locomotion' /tmp/coast-qa.log; then
             echo "QA did not confirm animations and wheels"
+            exit 1
+          fi
+      - name: Validate solid collisions, realistic door actions and combat
+        shell: bash
+        run: |
+          set -o pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 95 "$GODOT" --headless --path . --script res://scripts/qa_interactions.gd 2>&1 | tee /tmp/coast-interactions.log
+          if ! grep -q 'QA PASSED: collisions, door entry/exit, combat and traffic' /tmp/coast-interactions.log; then
+            echo "Critical interaction tests did not pass"
             exit 1
           fi
       - name: Runtime smoke test of 3D scene initialization
