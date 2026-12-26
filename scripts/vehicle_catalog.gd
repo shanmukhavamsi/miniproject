@@ -13,9 +13,9 @@ const COLOR_NAMES:Dictionary={
 const FLEET:Array[Dictionary]=[
  {"key":"green_sedan","name":"Coastline Green Sedan","kind":"car","length":4.60,"width":1.86,"height":1.50,"speed":28.0,"accel":14.0},
  {"key":"black_sedan","name":"Executive Black Sedan","kind":"car","length":4.70,"width":1.88,"height":1.48,"speed":27.0,"accel":13.0},
- {"key":"blue_sports_car","name":"Blue Sports Coupe","kind":"car","length":4.58,"width":2.05,"height":1.37,"speed":39.0,"accel":22.0},
+ {"key":"silver_sedan_car","name":"Realistic Silver Sedan","kind":"car","length":4.50,"width":1.97,"height":1.48,"speed":29.0,"accel":14.0},
  {"key":"black_suv","name":"Black Family SUV","kind":"car","length":4.95,"width":2.20,"height":2.18,"speed":25.0,"accel":12.0},
- {"key":"blue_hatchback_car","name":"Blue City Hatchback","kind":"car","length":4.10,"width":1.75,"height":1.60,"speed":27.0,"accel":14.0},
+ {"key":"black_crossover_suv","name":"Black Crossover SUV","kind":"car","length":4.72,"width":2.21,"height":1.69,"speed":27.0,"accel":12.5},
  {"key":"blue_pickup_truck","name":"Off-Road Blue Pickup","kind":"car","length":5.38,"width":2.31,"height":2.20,"speed":27.0,"accel":12.0},
  {"key":"yellow_taxi_cab","name":"Yellow City Taxi","kind":"car","length":4.55,"width":1.99,"height":1.69,"speed":25.0,"accel":13.0},
  {"key":"blue_sport_bike_motorcycle","name":"Blue Sports Motorcycle","kind":"bike","length":2.23,"width":.90,"height":1.51,"speed":38.0,"accel":22.0},
@@ -30,7 +30,7 @@ const FLEET:Array[Dictionary]=[
 # Input glTF local Y boundaries; all models use ~1.9 model units length.
 const MIN_Y:Dictionary={
  "green_sedan":-.308,"black_sedan":-.310,
- "blue_sports_car":-.284,"black_suv":-.416,"blue_hatchback_car":-.427,
+ "silver_sedan_car":-.313,"black_suv":-.416,"black_crossover_suv":-.341,
  "blue_pickup_truck":-.394,"yellow_taxi_cab":-.358,
  "blue_sport_bike_motorcycle":-.647,"black_cruiser_motorcycle":-.536,
  "cafe_racer_motorcycle":-.602,"blue_motocross_bike":-.664,
