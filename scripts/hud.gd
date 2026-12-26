@@ -23,6 +23,8 @@ var one_shot_reverse:bool=false
 var one_shot_camera:bool=false
 var one_shot_punch:bool=false
 var one_shot_kick:bool=false
+var one_shot_paint:bool=false
+var vehicle_title:String=""
 var sprint_held:bool=false
 var brake_held:bool=false
 var paused:bool=false
@@ -58,6 +60,7 @@ func _default_buttons()->Dictionary:
 			"reverse":Vector2(s.x-339*u,s.y-102*u),
 			"interact":Vector2(s.x-94*u,155*u),
 			"camera":Vector2(s.x-217*u,155*u),
+			"paint":Vector2(s.x-342*u,155*u),
 			"pause":Vector2(s.x-35*u,35*u)
 		}
 	return {
@@ -66,6 +69,7 @@ func _default_buttons()->Dictionary:
 		"sprint":Vector2(s.x-240*u,s.y-110*u),
 		"punch":Vector2(s.x-232*u,s.y-243*u),
 		"kick":Vector2(s.x-365*u,s.y-165*u),
+		"paint":Vector2(s.x-373*u,s.y-292*u),
 		"pause":Vector2(s.x-35*u,35*u)
 	}
 
@@ -86,6 +90,7 @@ func _radius(key:String)->float:
 		"reverse":return 34*u
 		"interact","camera":return 37*u
 		"jump","sprint","punch","kick":return 43*u
+		"paint":return 38*u
 		"pause":return 24*u
 	return 40*u
 
@@ -151,6 +156,7 @@ func _input(event:InputEvent)->void:
 					"camera":one_shot_camera=true
 					"punch":one_shot_punch=true
 					"kick":one_shot_kick=true
+					"paint":one_shot_paint=true
 					"pause":
 						paused=true
 						_clear_holds()
@@ -204,6 +210,8 @@ func _input(event:InputEvent)->void:
 				one_shot_punch=true
 			elif key.keycode==KEY_K:
 				one_shot_kick=true
+			elif key.keycode==KEY_L:
+				one_shot_paint=true
 
 func _load_layout()->void:
 	var config:=ConfigFile.new()
@@ -261,6 +269,11 @@ func get_move_vector()->Vector2:
 	if accelerator and not brake_held:
 		throttle=1.0 if reverse_selected else -1.0
 	return Vector2(steer,throttle)
+
+func take_paint()->bool:
+	var fired:bool=one_shot_paint
+	one_shot_paint=false
+	return fired
 
 func take_punch()->bool:
 	var fired:bool=one_shot_punch
@@ -328,11 +341,14 @@ func _draw()->void:
 			"sprint":_draw_center_text(pos,"RUN",16*u)
 			"punch":_draw_center_text(pos,"PUNCH",12*u)
 			"kick":_draw_center_text(pos,"KICK",15*u)
+			"paint":_draw_center_text(pos,"PAINT",13*u)
 
 	var head_rect:=Rect2(Vector2(s.x*.5-174*u,12*u),Vector2(348*u,57*u))
 	draw_rect(head_rect,Color(.02,.075,.085,.68))
 	draw_string(font,head_rect.position+Vector2(13*u,22*u),"COASTLINE CITY HD / "+("DRIVING" if in_car else "ON FOOT"),HORIZONTAL_ALIGNMENT_LEFT,-1,int(15*u),Color("addfcb"))
 	draw_string(font,head_rect.position+Vector2(13*u,47*u),objective,HORIZONTAL_ALIGNMENT_LEFT,-1,int(17*u),Color("fffcf1"))
+	if in_car and vehicle_title!="":
+		draw_string(font,Vector2(s.x*.5-156*u,97*u),vehicle_title.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("f7edcf"))
 	if in_car:
 		var meter:Vector2=Vector2(s.x*.5,s.y-93*u)
 		_circle_ui(meter,53*u,Color(.03,.08,.09,.66),Color(.80,.87,.79,.48),2*u)
