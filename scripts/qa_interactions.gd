@@ -130,5 +130,29 @@ func _run()->void:
 		fail("Traffic drove through solid player")
 		return
 	print("QA PASS: AI car brakes and stays behind blocking player")
+	traffic.queue_free()
+	var occupied:=CityTraffic.new()
+	occupied.vehicle_key="silver_sedan_car"
+	occupied.position=Vector3(-55,0,0)
+	occupied.travel_axis=0
+	occupied.direction_=-1
+	occupied.rotation.y=0
+	scene.add_child(occupied)
+	if not occupied.has_npc_driver() or occupied.driver_door==null:
+		fail("Traffic lacks occupant or opening door")
+		return
+	player.global_position=occupied.driver_door_stand()+Vector3(-.26,0,.08)
+	ctl.setup(player,occupied)
+	for i in range(5):await physics_frame
+	if not ctl.begin_enter():
+		fail("Occupied vehicle refused takeover")
+		return
+	for i in range(660):
+		await physics_frame
+		if occupied.driven and player.is_driving and not ctl.busy():break
+	if occupied.autonomous or occupied.has_npc_driver() or not occupied.driven or not player.is_driving or not occupied.is_door_closed():
+		fail("Occupied vehicle takeover failed to complete ordered handoff; phase="+ctl.phase)
+		return
+	print("QA PASS: occupied driver exits before player drives")
 	print("QA PASSED: collisions, door entry/exit, combat and traffic")
 	quit(0)
