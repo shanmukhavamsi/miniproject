@@ -1,9 +1,13 @@
 extends Node3D
 class_name CityVehicle
 
-# Kinematic model-driven sedan with a collision hull, safe motion sweep,
-# four original rigged wheels and a real pivoted source-mesh door.
+# All 15 verified models share one safe-driving controller but have different
+# size, acceleration, steering and collision hulls.
+# The original green/black sedans retain their rigged door/wheel structure.
 
+var vehicle_key:String="green_sedan"
+var paint_key:String="original"
+var vehicle_spec:Dictionary={}
 var speed:float=0.0
 var max_speed:float=27.5
 var reverse_speed:float=-9.0
@@ -23,29 +27,72 @@ var hull_shape:BoxShape3D
 var collision_offset:Vector3=Vector3(0,.82,0)
 var stopped_by_solid:bool=false
 
+func configure_vehicle(key:String,color:String="original")->void:
+	vehicle_key=key
+	paint_key=color
+
+func get_vehicle_name()->String:
+	return str(vehicle_spec.get("name","Coastline Car"))
+
+func kind()->String:
+	return str(vehicle_spec.get("kind","car"))
+
+func is_bike()->bool:
+	return kind()=="bike"
+
 func _ready()->void:
-	name="DetailedDrivableGreenSedan"
+	vehicle_spec=VehicleCatalog.get_spec(vehicle_key)
+	name="Approved_"+vehicle_key
 	add_to_group("cars")
+	max_speed=float(vehicle_spec["speed"])
+	acceleration=float(vehicle_spec["accel"])
+	reverse_speed=-minf(9.0,max_speed*.32)
+	steering=1.88 if is_bike() else (.54 if kind()=="bus" else 1.26)
+	deceleration=26.0 if is_bike() else (18.0 if kind()=="bus" else 22.0)
 	body=Node3D.new()
 	body.name="VehicleVisual"
 	add_child(body)
-	visual=HighDetail.add_car(body,HighDetail.GREEN)
-	wheel_rig=HighDetail.car_wheel_nodes(visual)
+	visual=HighDetail.add_fleet_vehicle(body,vehicle_key)
+	if vehicle_key=="green_sedan" or vehicle_key=="black_sedan":
+		wheel_rig=HighDetail.car_wheel_nodes(visual)
 	driver_door=HighDetail.find_driver_door(visual)
-	if driver_door==null:
-		push_error("Approved rigged sedan driver door missing")
+	set_paint(paint_key)
 	_install_collision_hull()
+
+func set_paint(new_color:String)->void:
+	if not new_color in VehicleCatalog.COLOR_KEYS:return
+	paint_key=new_color
+	if visual!=null:
+		HighDetail.paint_vehicle(visual,vehicle_key,paint_key)
+
+func next_paint()->String:
+	var next:String=VehicleCatalog.paint_next(paint_key)
+	set_paint(next)
+	return next
+
+func vehicle_width()->float:
+	return float(vehicle_spec.get("width",1.9))
+
+func vehicle_length()->float:
+	return float(vehicle_spec.get("length",4.6))
+
+func vehicle_height()->float:
+	return float(vehicle_spec.get("height",1.5))
 
 func _install_collision_hull()->void:
 	collider=StaticBody3D.new()
 	collider.name="SolidVehicleBody"
 	collider.collision_layer=1
 	collider.collision_mask=1
+	var width_:float=vehicle_width()*(.78 if is_bike() else .89)
+	var length_:float=vehicle_length()*.88
+	var height_:float=vehicle_height()*(.60 if is_bike() else .79)
+	collision_offset=Vector3(0,height_*.50+.10,0)
 	collider.position=collision_offset
 	add_child(collider)
 	var shape_node:=CollisionShape3D.new()
 	hull_shape=BoxShape3D.new()
-	hull_shape.size=Vector3(1.86,1.26,4.18)
+	hull_shape.size=Vector3(width_,height_,length_)
 	shape_node.shape=hull_shape
 	collider.add_child(shape_node)
 
@@ -53,22 +100,37 @@ func set_driver_door_open(open_:bool)->void:
 	door_requested=open_
 
 func is_door_open()->bool:
-	return absf(door_angle)>1.02
+	# Only the original two sedans have approved door hinges; the other
+	# models use a non-door boarding sequence until separate door rigs exist.
+	return driver_door==null or absf(door_angle)>1.02
 
 func is_door_closed()->bool:
-	return absf(door_angle)<.06
+	return driver_door==null or absf(door_angle)<.06
 
 func is_car_stopped()->bool:
 	return absf(speed)<.65
 
 func driver_door_stand()->Vector3:
-	return global_transform*Vector3(-1.8,.10,-.35)
+	var p:Vector3
+	if is_bike():
+		p=Vector3(-vehicle_width()*1.08,.08,0)
+	elif kind()=="bus":
+		p=Vector3(-vehicle_width()*.77,.09,-vehicle_length()*.31)
+	else:
+		p=Vector3(-vehicle_width()*.95,.09,-.35)
+	return global_transform*p
 
 func driver_seat_pos()->Vector3:
-	return global_transform*Vector3(-.49,.60,.20)
+	var pos:Vector3=Vector3(-vehicle_width()*.27,.57,.20)
+	if is_bike():pos=Vector3(0,.83,0)
+	if kind()=="bus":pos=Vector3(-vehicle_width()*.27,vehicle_height()*.42,-vehicle_length()*.33)
+	return global_transform*pos
 
 func driver_exit_pos()->Vector3:
-	return global_transform*Vector3(-2.25,.11,-.30)
+	var pos:Vector3=Vector3(-vehicle_width()*1.2,.10,-.28)
+	if is_bike():pos=Vector3(-vehicle_width()*1.40,.08,0)
+	if kind()=="bus":pos=Vector3(-vehicle_width()*.93,.10,-vehicle_length()*.33)
+	return global_transform*pos
 
 func exit_position_is_clear()->bool:
 	var query:=PhysicsShapeQueryParameters3D.new()
@@ -79,8 +141,7 @@ func exit_position_is_clear()->bool:
 	query.transform=Transform3D(Basis(),driver_exit_pos()+Vector3(0,.91,0))
 	query.collision_mask=1
 	query.exclude=[collider.get_rid()]
-	var contacts:Array[Dictionary]=get_world_3d().direct_space_state.intersect_shape(query,2)
-	return contacts.is_empty()
+	return get_world_3d().direct_space_state.intersect_shape(query,2).is_empty()
 
 func _physics_process(delta:float)->void:
 	var desired:float=-1.08 if door_requested else 0.0
@@ -97,9 +158,9 @@ func _safe_motion(motion:Vector3)->Vector3:
 	query.motion=motion
 	query.collision_mask=1
 	query.exclude=[collider.get_rid()]
-	var fraction:PackedFloat32Array=get_world_3d().direct_space_state.cast_motion(query)
-	if fraction.size()<1:return Vector3.ZERO
-	var allowed:float=clampf(fraction[0]-.002,0,1)
+	var fractions:PackedFloat32Array=get_world_3d().direct_space_state.cast_motion(query)
+	if fractions.is_empty():return Vector3.ZERO
+	var allowed:float=clampf(fractions[0]-.002,0,1)
 	stopped_by_solid=allowed<.94
 	return motion*allowed
 
@@ -119,20 +180,19 @@ func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 		speed=move_toward(speed,reverse_speed*-throttle,deceleration*delta)
 	else:
 		speed=move_toward(speed,0,delta*4.6)
-	if brake:
-		speed=move_toward(speed,0,delta*27)
+	if brake:speed=move_toward(speed,0,delta*deceleration)
 	if absf(speed)>.2:
-		rotation.y-=steer*steering*delta*clampf(absf(speed)/13.0,.2,1.0)*signf(speed)
-	var forward:Vector3=-global_transform.basis.z
-	var motion:Vector3=forward*speed*delta
-	if absf((global_position+motion).x)<190.0 and absf((global_position+motion).z)<190.0:
+		rotation.y-=steer*steering*delta*clampf(absf(speed)/13.0,.17,1.0)*signf(speed)
+	var fwd:Vector3=-global_transform.basis.z
+	var motion:Vector3=fwd*speed*delta
+	if absf((global_position+motion).x)<190 and absf((global_position+motion).z)<190:
 		var safe:Vector3=_safe_motion(motion)
 		global_position+=safe
-		if stopped_by_solid:
-			speed=move_toward(speed,0,delta*42)
-	else:
-		speed=0
-	body_roll=lerpf(body_roll,-steer*clampf(absf(speed)/40,0,.055),delta*5)
+		if stopped_by_solid:speed=move_toward(speed,0,delta*42)
+	else:speed=0
+	# Gentle visible motorcycle leaning and realistic bus weight response.
+	var bank:float=.14 if is_bike() else (.014 if kind()=="bus" else .055)
+	body_roll=lerpf(body_roll,-steer*clampf(absf(speed)/40,0,bank),delta*(5.0 if kind()!="bus" else 2.0))
 	body.rotation.z=body_roll
 	HighDetail.animate_wheels(wheel_rig,speed*delta,steer,delta)
 
