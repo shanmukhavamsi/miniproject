@@ -39,6 +39,7 @@ func _ready() -> void:
 	mobile_streaming=OS.has_feature("android") or "--mobile-qa" in OS.get_cmdline_user_args()
 	if mobile_streaming:
 		HighDetail.seed_mobile_metrics()
+		Engine.max_fps=60
 		# Landscape is already specified in the Android manifest; apply it
 		# here too for activity resume. Existing 720p+ full-detail viewport.
 		if OS.has_feature("android"):DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
@@ -118,6 +119,7 @@ func _ready() -> void:
 		# No wait for an entire city's high resolution textures. Bring the
 		# closest two parked vehicles/people in before revealing gameplay.
 		load_label.text="ENTERING COASTLINE CITY"
+		_update_crowd_lod(player.global_position)
 		for i:int in range(6):
 			_stream_mobile(player.global_position,true)
 			await get_tree().process_frame
@@ -159,6 +161,18 @@ func _process(delta:float)->void:
 	var focus:Vector3=main_car.global_position if player.is_driving else player.global_position
 	_stream_mobile(focus)
 
+func _mobile_actor_relevant(pos:Vector3,focus:Vector3,near_distance:float,resident:bool)->bool:
+	# Keep all nearby actors, plus a broad camera cone covering the screen
+	# and a generous preload margin. Drop only distant off-camera visuals,
+	# never remove actor identities, traffic physics or source detail.
+	if pos.distance_to(focus)<near_distance or not is_instance_valid(camera):return true
+	var heading:Vector3=-camera.global_basis.z
+	heading.y=0
+	var toward:Vector3=pos-focus
+	toward.y=0
+	if toward.length_squared()<.01 or heading.length_squared()<.01:return true
+	return heading.normalized().dot(toward.normalized())>(-.32 if resident else -.12)
+
 func _stream_mobile(focus:Vector3,synchronous:bool=false)->void:
 	# Evict only entities outside their hysteresis radius. Preserve exact
 	# meshes, materials, animations and colors. No permanent removal.
@@ -167,7 +181,8 @@ func _stream_mobile(focus:Vector3,synchronous:bool=false)->void:
 		if not is_instance_valid(car):continue
 		var d:float=car.global_position.distance_to(focus)
 		var protected:bool=car.driven or car.boarding_reserved or (car_actions!=null and car_actions.busy() and car==main_car)
-		if d>VEHICLE_RELEASE_RADIUS and not protected:
+		var resident:bool=is_instance_valid(car.visual)
+		if (d>VEHICLE_RELEASE_RADIUS or not _mobile_actor_relevant(car.global_position,focus,60.0,resident)) and not protected:
 			car.release_visual()
 			continue
 		if car.has_npc_driver() and d>DRIVER_RELEASE_RADIUS and not protected:
@@ -222,6 +237,16 @@ func _perform_stream_job(job:Dictionary)->void:
 		"driver":(job["actor"] as CityVehicle).npc_driver.set_mobile_visible(true)
 		"person":(job["actor"] as CityPedestrian).set_crowd_lod(true)
 
+
+func _exit_tree()->void:
+	# Drain outstanding one-at-a-time resource request at orderly shutdown,
+	# rather than abandoning a loader reference.
+	if not pending_stream.is_empty() and not pending_path.is_empty():
+		var status:int=ResourceLoader.load_threaded_get_status(pending_path)
+		if status in [ResourceLoader.THREAD_LOAD_IN_PROGRESS,ResourceLoader.THREAD_LOAD_LOADED]:
+			ResourceLoader.load_threaded_get(pending_path)
+		pending_stream.clear()
+		pending_path=""
 
 func _add_environment() -> void:
 	day_night=CityDayNight.new()
@@ -293,7 +318,7 @@ func _update_crowd_lod(focus:Vector3)->void:
 		var dist2:float=npc.global_position.distance_squared_to(focus)
 		var radius:float=MOBILE_CROWD_RADIUS if mobile_streaming else CROWD_ACTIVE_RADIUS
 		var limit:float=radius+12.0 if npc.lod_active else radius
-		if dist2<limit*limit:
+		if dist2<limit*limit and (not mobile_streaming or _mobile_actor_relevant(npc.global_position,focus,48.0,npc.lod_active)):
 			nearby.append({"npc":npc,"d":dist2})
 		else:
 			npc.lod_wanted=false

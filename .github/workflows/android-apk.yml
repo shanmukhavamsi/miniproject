@@ -264,6 +264,14 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_city_visual.gd 2>&1 | tee /tmp/coast-city-visual.log
           grep -q 'CITY VISUAL QA PASSED' /tmp/coast-city-visual.log
+      - name: Render the mobile loading-to-game path in full landscape
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_mobile_visual.gd -- --mobile-qa 2>&1 | tee /tmp/coast-mobile-visual.log
+          grep -q 'MOBILE VISUAL QA PASSED' /tmp/coast-mobile-visual.log
+          if grep -E 'SCRIPT ERROR|Parse Error|MOBILE VISUAL QA FAILED' /tmp/coast-mobile-visual.log; then exit 1; fi
       - name: Render all 15 approved Mint characters in actual walk animation
         shell: bash
         run: |
