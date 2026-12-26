@@ -121,11 +121,16 @@ func _building(parent:Node3D,base:Vector3,ht:float,variant:int)->void:
 	var real_path:String=HighDetail.CORNER_BUILDING if variant%2==0 else HighDetail.CITY_BUILDING
 	var real_height:float=minf(ht,28.0)
 	HighDetail.add_building(building,real_path,real_height)
-	CityArt.add_collision(building,Vector3(0,real_height*.5,0),Vector3(17.8,real_height,17.8))
+	# Use the actual GLB aspect ratio so the blocking wall matches the facade.
+	var scale_factor:float=real_height/1.90
+	var building_width:float=1.334 if variant%2==0 else 1.293
+	var building_depth:float=1.198 if variant%2==0 else 1.150
+	CityArt.add_collision(building,Vector3(0,real_height*.5,0),Vector3(building_width*scale_factor*.985,real_height*.99,building_depth*scale_factor*.985))
 	# Small additional street furniture is authored at game scale.
 	for side in [-1.0,1.0]:
 		CityArt.mesh_box(building,Vector3(side*10.0,.58,-9.9),Vector3(1.25,.72,1.25),mats["cream"])
 		CityArt.mesh_sphere(building,Vector3(side*10.0,1.15,-9.9),Vector3(1.3,1.4,1.3),mats["leaf"])
+		CityArt.add_collision(building,Vector3(side*10.0,.75,-9.9),Vector3(1.25,1.5,1.25))
 	CityArt.mesh_box(building,Vector3(0,.23,-10.6),Vector3(4,.09,1.7),mats["pavement"])
 	return
 	var palette:Array=[mats["concrete"],mats["white"],mats["cream"],mats["teal"],mats["brick"],mats["blue"],mats["brown"],mats["dark"]]
@@ -187,9 +192,11 @@ func _park(parent:Node3D)->void:
 		_tree(parent,Vector3(x,.35,z))
 	CityArt.mesh_cylinder(parent,Vector3(0,.63,0),3,3,.7,mats["cream"],24)
 	CityArt.mesh_cylinder(parent,Vector3(0,1.02,0),2.55,2.55,.19,mats["blue_glass"],24)
+	CityArt.add_collision(parent,Vector3(0,.76,0),Vector3(5.7,1.2,5.7))
 
 func _tree(parent:Node3D,p:Vector3)->void:
 	CityArt.mesh_cylinder(parent,p+Vector3(0,1.4,0),.22,.32,2.8,mats["wood"],7)
+	CityArt.add_collision(parent,p+Vector3(0,1.45,0),Vector3(.58,2.9,.58))
 	for i in range(5):
 		var a:float=float(i)*TAU/5
 		CityArt.mesh_sphere(parent,p+Vector3(cos(a)*.7,3.3+rand.randf(),sin(a)*.7),Vector3(2.8,2.6,2.8),mats["leaf"] if i%2==0 else mats["leaf_bright"])
@@ -222,6 +229,7 @@ func _palm(parent:Node3D,p:Vector3,h:float)->void:
 		mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(mi)
 	CityArt.mesh_sphere(root,Vector3(0,h,0),Vector3(.75,.5,.75),mats["wood"])
+	CityArt.add_collision(root,Vector3(0,h*.5,0),Vector3(.43,h,.43))
 
 func _decorate()->void:
 	for i in range(-2,3):
@@ -238,6 +246,7 @@ func _streetlight(pos:Vector3)->void:
 	root.position=pos
 	add_child(root)
 	CityArt.mesh_cylinder(root,Vector3(0,3.7,0),.075,.15,7.4,mats["steel"],8)
+	CityArt.add_collision(root,Vector3(0,3.7,0),Vector3(.27,7.4,.27))
 	CityArt.mesh_box(root,Vector3(1.25,7.43,0),Vector3(2.5,.095,.1),mats["steel"])
 	CityArt.mesh_box(root,Vector3(2.34,7.32,0),Vector3(.6,.07,.4),mats["lamp"])
 
@@ -246,6 +255,7 @@ func _traffic_light(pos:Vector3)->void:
 	root.position=pos
 	add_child(root)
 	CityArt.mesh_cylinder(root,Vector3(0,2.75,0),.095,.12,5.5,mats["steel"])
+	CityArt.add_collision(root,Vector3(0,2.75,0),Vector3(.33,5.5,.33))
 	CityArt.mesh_box(root,Vector3(0,5.7,0),Vector3(.65,1.5,.65),mats["black"])
 	for y in [5.28,5.72,6.16]:
 		var color_:Color=Color("d63835") if y>6 else (Color("e7c24b") if y>5.5 else Color("39b968"))
@@ -256,11 +266,15 @@ func _bus_stop(pos:Vector3)->void:
 	root.position=pos
 	add_child(root)
 	CityArt.mesh_box(root,Vector3(0,2.85,0),Vector3(5.3,.28,2.5),mats["brown"])
+	CityArt.add_collision(root,Vector3(0,2.85,0),Vector3(5.3,.28,2.5))
 	for x in [-2.4,2.4]:
 		for z in [-.92,.92]:
 			CityArt.mesh_box(root,Vector3(x,1.42,z),Vector3(.12,2.85,.11),mats["steel"])
+			CityArt.add_collision(root,Vector3(x,1.42,z),Vector3(.22,2.85,.22))
 	CityArt.mesh_box(root,Vector3(0,1.62,1),Vector3(4.8,2.3,.075),mats["blue_glass"])
+	CityArt.add_collision(root,Vector3(0,1.62,1),Vector3(4.8,2.3,.13))
 	CityArt.mesh_box(root,Vector3(0,.65,-.25),Vector3(3.25,.14,.57),mats["wood"])
+	CityArt.add_collision(root,Vector3(0,.65,-.25),Vector3(3.25,.14,.57))
 	CityArt.add_text(root,"CITY LINE",Vector3(2.43,1.8,-.68),18,Color("ffeccb"),Vector3(0,-PI/2,0))
 
 func _background()->void:
@@ -281,7 +295,9 @@ func _landmark()->void:
 	add_child(root)
 	for post in [-7.8,7.8]:
 		CityArt.mesh_cylinder(root,Vector3(post,8.4,0),.2,.26,16.8,mats["steel"],9)
+		CityArt.add_collision(root,Vector3(post,8.4,0),Vector3(.45,16.8,.45))
 	CityArt.mesh_box(root,Vector3(0,17,0),Vector3(19.3,8.3,.5),mats["dark"])
+	CityArt.add_collision(root,Vector3(0,17,0),Vector3(19.3,8.3,.5))
 	CityArt.mesh_box(root,Vector3(0,17,-.3),Vector3(18.5,7.6,.13),mats["teal"])
 	CityArt.add_text(root,"MIDNIGHT SALE",Vector3(0,18.6,-.43),57,Color("ffdf86"))
 	CityArt.add_text(root,"COASTLINE  50% OFF",Vector3(0,16.2,-.43),32,Color.WHITE)
