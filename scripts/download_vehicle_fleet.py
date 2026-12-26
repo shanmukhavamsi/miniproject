@@ -9,7 +9,7 @@ ROOT=pathlib.Path(__file__).resolve().parents[1]
 OUT=ROOT/"assets"/"vehicle_fleet"
 OUT.mkdir(parents=True,exist_ok=True)
 SLUGS=[
-"blue-sports-car","black-suv","blue-hatchback-car","blue-pickup-truck",
+"silver-sedan-car","black-suv","black-crossover-suv","blue-pickup-truck",
 "yellow-taxi-cab","blue-sport-bike-motorcycle","black-cruiser-motorcycle",
 "cafe-racer-motorcycle","blue-motocross-bike","city-transit-bus",
 "indian-state-transport-bus","coach-tour-bus","luxury-sleeper-bus",
