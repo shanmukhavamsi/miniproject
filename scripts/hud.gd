@@ -21,6 +21,8 @@ var one_shot_interact:bool=false
 var one_shot_jump:bool=false
 var one_shot_reverse:bool=false
 var one_shot_camera:bool=false
+var one_shot_punch:bool=false
+var one_shot_kick:bool=false
 var sprint_held:bool=false
 var brake_held:bool=false
 var paused:bool=false
@@ -62,6 +64,8 @@ func _default_buttons()->Dictionary:
 		"interact":Vector2(s.x-102*u,s.y-244*u),
 		"jump":Vector2(s.x-103*u,s.y-111*u),
 		"sprint":Vector2(s.x-240*u,s.y-110*u),
+		"punch":Vector2(s.x-232*u,s.y-243*u),
+		"kick":Vector2(s.x-365*u,s.y-165*u),
 		"pause":Vector2(s.x-35*u,35*u)
 	}
 
@@ -81,7 +85,7 @@ func _radius(key:String)->float:
 		"car_brake","car_gas":return 54*u
 		"reverse":return 34*u
 		"interact","camera":return 37*u
-		"jump","sprint":return 43*u
+		"jump","sprint","punch","kick":return 43*u
 		"pause":return 24*u
 	return 40*u
 
@@ -145,6 +149,8 @@ func _input(event:InputEvent)->void:
 					"jump":one_shot_jump=true
 					"reverse":one_shot_reverse=true
 					"camera":one_shot_camera=true
+					"punch":one_shot_punch=true
+					"kick":one_shot_kick=true
 					"pause":
 						paused=true
 						_clear_holds()
@@ -194,6 +200,10 @@ func _input(event:InputEvent)->void:
 				one_shot_reverse=true
 			elif key.keycode==KEY_C:
 				one_shot_camera=true
+			elif key.keycode==KEY_P:
+				one_shot_punch=true
+			elif key.keycode==KEY_K:
+				one_shot_kick=true
 
 func _load_layout()->void:
 	var config:=ConfigFile.new()
@@ -252,6 +262,16 @@ func get_move_vector()->Vector2:
 		throttle=1.0 if reverse_selected else -1.0
 	return Vector2(steer,throttle)
 
+func take_punch()->bool:
+	var fired:bool=one_shot_punch
+	one_shot_punch=false
+	return fired
+
+func take_kick()->bool:
+	var fired:bool=one_shot_kick
+	one_shot_kick=false
+	return fired
+
 func take_look_delta()->Vector2:
 	var change:Vector2=cam_change
 	cam_change=Vector2.ZERO
@@ -306,6 +326,8 @@ func _draw()->void:
 			"reverse":_draw_center_text(pos,"R",22*u)
 			"jump":_draw_center_text(pos,"JUMP",16*u)
 			"sprint":_draw_center_text(pos,"RUN",16*u)
+			"punch":_draw_center_text(pos,"PUNCH",12*u)
+			"kick":_draw_center_text(pos,"KICK",15*u)
 
 	var head_rect:=Rect2(Vector2(s.x*.5-174*u,12*u),Vector2(348*u,57*u))
 	draw_rect(head_rect,Color(.02,.075,.085,.68))
