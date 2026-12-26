@@ -145,7 +145,7 @@ func _on_entered_car()->void:
 	hud.vehicle_title=main_car.get_vehicle_name()
 	yaw=main_car.rotation.y
 	car_manual_orbit_timer=0.0
-	hud.objective="DRIVE WITH LEFT / RIGHT + GAS / BRAKE"
+	hud.objective="GAS TO DRIVE | HOLD BRAKE FOR REVERSE"
 
 func _on_exited_car()->void:
 	hud.in_car=false
@@ -172,6 +172,8 @@ func _on_player_attack_impact(kind:String)->void:
 
 func _physics_process(delta:float) -> void:
 	if hud==null or car_actions==null:return
+	for car:CityVehicle in fleet:
+		if is_instance_valid(car) and car.engine_audio!=null:car.engine_audio.set_audio_paused(hud.paused)
 	if hud.paused:return
 	elapsed+=delta
 	var look_delta:Vector2=hud.take_look_delta()
@@ -215,16 +217,10 @@ func _physics_process(delta:float) -> void:
 		hud.take_punch()
 		hud.take_kick()
 
-	if main_car.driven and hud.take_reverse_toggle():
-		if absf(main_car.speed)<.8:
-			hud.reverse_selected=not hud.reverse_selected
-			hud.objective="REVERSE ENGAGED — PRESS GAS" if hud.reverse_selected else "DRIVE ENGAGED — PRESS GAS"
-		else:
-			hud.objective="STOP BEFORE SELECTING REVERSE"
-
 	var movement:Vector2=hud.get_move_vector()
 	if main_car.driven:
-		main_car.tick_drive(delta,movement,hud.brake_held)
+		main_car.tick_pedal_drive(delta,movement,hud.brake_held)
+		hud.reverse_selected=main_car.speed<-.08 or main_car.brake_reverse_ready()
 		player.global_position=main_car.driver_seated_root()
 		player.visible=true
 		player.model.global_rotation.y=main_car.global_rotation.y

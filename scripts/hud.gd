@@ -3,7 +3,7 @@ class_name CityHUD
 
 # Two completely independent layouts:
 # - On foot: virtual joystick, run, jump, enter car
-# - In vehicle: GTA-style left/right steering, brake, accelerator, reverse gear
+# - In vehicle: GTA-style left/right steering, brake/hold-to-reverse and accelerator
 # Multitouch buttons support steering + accelerator at the same time.
 
 var player_position:Vector3=Vector3.ZERO
@@ -19,7 +19,6 @@ var cam_change:Vector2=Vector2.ZERO
 var button_touch:Dictionary={}
 var one_shot_interact:bool=false
 var one_shot_jump:bool=false
-var one_shot_reverse:bool=false
 var one_shot_camera:bool=false
 var one_shot_punch:bool=false
 var one_shot_kick:bool=false
@@ -57,7 +56,6 @@ func _default_buttons()->Dictionary:
 			"turn_right":Vector2(272*u,s.y-128*u),
 			"car_brake":Vector2(s.x-220*u,s.y-128*u),
 			"car_gas":Vector2(s.x-88*u,s.y-128*u),
-			"reverse":Vector2(s.x-339*u,s.y-102*u),
 			"interact":Vector2(s.x-94*u,155*u),
 			"camera":Vector2(s.x-217*u,155*u),
 			"paint":Vector2(s.x-342*u,155*u),
@@ -87,7 +85,6 @@ func _radius(key:String)->float:
 	match key:
 		"turn_left","turn_right":return 58*u
 		"car_brake","car_gas":return 54*u
-		"reverse":return 34*u
 		"interact","camera":return 37*u
 		"jump","sprint","punch","kick":return 43*u
 		"paint":return 38*u
@@ -152,7 +149,6 @@ func _input(event:InputEvent)->void:
 				match chosen:
 					"interact":one_shot_interact=true
 					"jump":one_shot_jump=true
-					"reverse":one_shot_reverse=true
 					"camera":one_shot_camera=true
 					"punch":one_shot_punch=true
 					"kick":one_shot_kick=true
@@ -202,8 +198,6 @@ func _input(event:InputEvent)->void:
 				paused=not paused
 				customize_mode=false
 				if paused:_clear_holds()
-			elif key.keycode==KEY_R and in_car:
-				one_shot_reverse=true
 			elif key.keycode==KEY_C:
 				one_shot_camera=true
 			elif key.keycode==KEY_P:
@@ -258,7 +252,7 @@ func get_move_vector()->Vector2:
 		return keyboard if keyboard.length()>move_vector.length() else move_vector
 
 	# Vehicle direction is independent of the virtual walking joystick.
-	# The brake never sends reverse throttle. Reverse requires its own R gear.
+	# Brake hold is converted to reverse only once the vehicle has stopped.
 	var steer:float=0.0
 	if _button_down("turn_left"):steer-=1.0
 	if _button_down("turn_right"):steer+=1.0
@@ -267,7 +261,7 @@ func get_move_vector()->Vector2:
 	brake_held=_button_down("car_brake") or Input.is_action_pressed("move_back") or Input.is_action_pressed("jump")
 	var throttle:float=0.0
 	if accelerator and not brake_held:
-		throttle=1.0 if reverse_selected else -1.0
+		throttle=-1.0
 	return Vector2(steer,throttle)
 
 func take_paint()->bool:
@@ -300,11 +294,6 @@ func take_jump()->bool:
 	one_shot_jump=false
 	return fired
 
-func take_reverse_toggle()->bool:
-	var fired:bool=one_shot_reverse
-	one_shot_reverse=false
-	return fired
-
 func take_camera_toggle()->bool:
 	var fired:bool=one_shot_camera
 	one_shot_camera=false
@@ -326,17 +315,17 @@ func _draw()->void:
 		var pos:Vector2=base[key]
 		var active:bool=_button_down(key)
 		var bgcolor:Color=Color(.20,.16,.12,.60) if not active else Color(.34,.58,.43,.82)
-		if key=="reverse" and reverse_selected:bgcolor=Color(.79,.49,.16,.78)
 		_circle_ui(pos,_radius(key),bgcolor,Color(.06,.07,.08,.86),4*u)
 		match key:
 			"turn_left":_draw_steer_arrow(pos,-1,u)
 			"turn_right":_draw_steer_arrow(pos,1,u)
 			"car_gas":_draw_pedal(pos,u,true)
-			"car_brake":_draw_pedal(pos,u,false)
+			"car_brake":
+				_draw_pedal(pos,u,false)
+				_draw_center_text(pos+Vector2(0,38*u),"BRAKE / REV",10*u)
 			"pause":_draw_center_text(pos,"II",19*u)
 			"interact":_draw_center_text(pos,"EXIT" if in_car else "CAR",16*u)
 			"camera":_draw_center_text(pos,"CAM",15*u)
-			"reverse":_draw_center_text(pos,"R",22*u)
 			"jump":_draw_center_text(pos,"JUMP",16*u)
 			"sprint":_draw_center_text(pos,"RUN",16*u)
 			"punch":_draw_center_text(pos,"PUNCH",12*u)

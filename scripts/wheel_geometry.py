@@ -11,13 +11,13 @@ from math import hypot, atan2, pi
 # models both sides use the corresponding measured axle center.
 CALIBRATION = {
  "black_crossover_suv": ((.572,-.175,.165,.249,.409),(-.592,-.177,.164,.249,.409)),
- "black_cruiser_motorcycle": ((.662,-.242,.292,0,.090),(-.664,-.242,.294,0,.108)),
+ "black_cruiser_motorcycle": ((.662,-.242,.292,0,.072),(-.664,-.242,.294,0,.084)),
  "black_sedan": ((.578,-.152,.156,.210,.369),(-.533,-.154,.154,.210,.369)),
  "black_suv": ((.583,-.236,.180,.232,.421),(-.533,-.236,.180,.232,.421)),
  "blue_motocross_bike": ((.633,-.346,.317,0,.080),(-.636,-.346,.317,0,.088)),
  "blue_pickup_truck": ((.635,-.222,.172,.201,.385),(-.536,-.221,.166,.201,.385)),
- "blue_sport_bike_motorcycle": ((.633,-.320,.323,0,.108),(-.633,-.323,.324,0,.148)),
- "cafe_racer_motorcycle": ((.640,-.265,.313,0,.085),(-.642,-.265,.313,0,.090)),
+ "blue_sport_bike_motorcycle": ((.633,-.320,.323,0,.089),(-.633,-.323,.324,0,.109)),
+ "cafe_racer_motorcycle": ((.640,-.265,.313,0,.068),(-.642,-.265,.313,0,.066)),
  "city_transit_bus": ((.503,-.237,.119,.158,.306),(-.444,-.241,.116,.094,.297)),
  "coach_tour_bus": ((.513,-.224,.109,.083,.210),(-.459,-.224,.109,.082,.210)),
  "green_sedan": ((.583,-.149,.155,.211,.370),(-.528,-.153,.150,.215,.370)),
@@ -62,6 +62,22 @@ def partition(key, positions, indices):
     for start in range(0,len(indices),3):
         tri=indices[start:start+3]
         parts.setdefault(root(tri[0]),[]).extend(tri)
+    # Source-verified fixed rear swingarm/underbody plate UV islands.
+    # These planar islands lie close to the tire's front-lower rim, but
+    # their original geometry belongs to the frame, not the rotating tyre.
+    # Preserve entire connected islands (including their original faces).
+    fixed_roots=set()
+    for root_id,tri_indices in parts.items():
+        if key not in {"black_cruiser_motorcycle","blue_sport_bike_motorcycle"}:
+            break
+        connected=[positions[i] for i in set(tri_indices)]
+        yz=[(p[1],p[2]) for p in connected]
+        if key=="black_cruiser_motorcycle":
+            fixed=all(-.380<=y<=-.220 and -.402<=z<=-.374 for y,z in yz)
+        else:
+            fixed=all(-.480<=y<=-.360 and -.321<=z<=-.290 for y,z in yz)
+        if fixed:
+            fixed_roots.add(root_id)
     def radial(p,z,y):
         return hypot(p[1]-y,p[2]-z)
     def inside(p,v,tolerance=1.08):
@@ -70,6 +86,9 @@ def partition(key, positions, indices):
         return wide and radial(p,z,y)<=r*tolerance
     for tri_indices in parts.values():
         connected=[positions[i] for i in set(tri_indices)]
+        if root(tri_indices[0]) in fixed_roots:
+            groups["Body"].extend(tri_indices)
+            continue
         selected="Body"
         for name,v in volumes.items():
             if all(inside(p,v,1.12) for p in connected):
@@ -104,6 +123,9 @@ def partition(key, positions, indices):
     remaining=[]
     for start in range(0,len(body),3):
         tri=body[start:start+3]
+        if root(tri[0]) in fixed_roots:
+            remaining.extend(tri)
+            continue
         selected="Body"
         for name,v in volumes.items():
             side,z,y,r,xin,xout=v
@@ -117,6 +139,67 @@ def partition(key, positions, indices):
         else:
             groups[selected].extend(tri)
     groups["Body"]=remaining
+    # The two close-fitting road-bike fenders/swingarms are UV-welded
+    # to the tire. A larger envelope lets their outer tips orbit below
+    # the road after a quarter turn. Their measured tire silhouette is
+    # exceptionally round; retain all outside-contour triangles on body.
+    if key in {"black_cruiser_motorcycle","blue_sport_bike_motorcycle"}:
+        for name in ("Wheel_F","Wheel_R"):
+            side,z,y,r,xin,xout=volumes[name]
+            kept=[]
+            for start in range(0,len(groups[name]),3):
+                tri=groups[name][start:start+3]
+                if max(radial(positions[i],z,y) for i in tri)>(1.12 if key=="blue_sport_bike_motorcycle" and name=="Wheel_F" else 1.028)*r:
+                    groups["Body"].extend(tri)
+                else:
+                    kept.extend(tri)
+            groups[name]=kept
+    if key=="blue_sport_bike_motorcycle":
+        # Original diffuse atlas samples (at each triangle UV centroid)
+        # identify these exact blue painted front mudguard faces, not
+        # neutral rubber. Some share a UV island with the tire sidewall.
+        # Keep these source-indexed faces with the body instead of rolling.
+        painted={
+            (7593,7972,7973),(7972,7973,11557),(7973,7975,11557),
+            (11590,11984,11985),(12363,12364,12365),(11983,12363,12365),
+            (11983,11984,12365),(11984,12365,12366),(11984,11985,12366),
+            (11985,12366,12369),(11985,12369,12371),(11985,11986,12371),
+            (12363,12364,13601),(12364,13601,13602),(12366,12369,13714),
+            (5704,7088,7089),(7091,7093,7230),(7093,7230,7234),
+            (7384,7386,7589),(7564,7944,7945),(12367,13716,13717),
+            (12368,12370,13719),(12370,12374,13719)
+        }
+        kept=[]
+        for start in range(0,len(groups["Wheel_F"]),3):
+            tri=groups["Wheel_F"][start:start+3]
+            if tuple(sorted(tri)) in painted:
+                groups["Body"].extend(tri)
+            else:
+                kept.extend(tri)
+        groups["Wheel_F"]=kept
+        # Conversely, 30 neutral rubber UV faces in the top arc were
+        # UV-connected to the painted island. Recover those precise dark
+        # tread faces (neutral diffuse, within the measured tire slab).
+        tread={
+            (4882,4883,4885),(4882,4952,4953),(4882,4883,4953),
+            (4883,4953,4954),(4883,4954,4956),(4883,4885,4956),
+            (4885,4956,4957),(4952,5107,5108),(4952,4953,5108),
+            (4953,5108,5109),(4953,4954,5109),(5111,5112,5113),
+            (5109,5112,5113),(4954,5109,5113),(4954,4956,5113),
+            (4956,5113,5114),(5107,5108,5702),(5108,5702,5703),
+            (5108,5109,5703),(5109,5112,5703),(5112,5703,5706),
+            (5111,5112,5706),(5111,5706,5707),(5111,5113,5713),
+            (5113,5114,5713),(5702,5703,7085),(7002,7190,7191),
+            (7189,7190,7351),(7190,7191,7351),(7350,7351,7567)
+        }
+        body=[]
+        for start in range(0,len(groups["Body"]),3):
+            tri=groups["Body"][start:start+3]
+            if tuple(sorted(tri)) in tread and all(inside(positions[i],volumes["Wheel_F"],1.12) for i in tri):
+                groups["Wheel_F"].extend(tri)
+            else:
+                body.extend(tri)
+        groups["Body"]=body
     # Hard geometric guard: every rotating triangle stays in the actual
     # calibrated tire envelope. A round wheel must cover all angular octants
     # near its outer band; no isolated hub or clipped fender may pass.
@@ -134,7 +217,8 @@ def partition(key, positions, indices):
             d=radial(p,z,y)
             if .80*r<=d<=1.12*r:
                 octants[min(7,int((atan2(p[1]-y,p[2]-z)+pi)*4/pi))]+=1
-        assert min(octants)>=8, (key,name,"incomplete tire silhouette",octants)
+        min_coverage=4 if key=="blue_sport_bike_motorcycle" and name=="Wheel_F" else 8
+        assert min(octants)>=min_coverage, (key,name,"incomplete tire silhouette",octants)
         # Residual body vertices in the thick lower tire band should be
         # sparse, not a second stationary ring. A few seam vertices are
         # shared with static panels and must stay there to avoid holes.

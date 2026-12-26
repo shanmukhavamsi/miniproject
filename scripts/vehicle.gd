@@ -9,6 +9,8 @@ var vehicle_key:String="green_sedan"
 var paint_key:String="original"
 var vehicle_spec:Dictionary={}
 var speed:float=0.0
+var brake_hold_wait:float=0.0
+const REVERSE_HOLD_DELAY:float=.30
 var max_speed:float=27.5
 var reverse_speed:float=-9.0
 var acceleration:float=14.0
@@ -21,6 +23,7 @@ var wheel_rig:Dictionary={}
 var visual:Node3D
 var driver_door:Node3D
 var cabin_detail:Node3D
+var engine_audio:VehicleEngineAudio
 var door_requested:bool=false
 var door_angle:float=0.0
 var collider:StaticBody3D
@@ -64,6 +67,11 @@ func _ready()->void:
 	_make_cabin_detail()
 	set_paint(paint_key)
 	_install_collision_hull()
+	engine_audio=VehicleEngineAudio.new()
+	engine_audio.name="EngineAudio"
+	add_child(engine_audio)
+	engine_audio.position=Vector3(0,.55,vehicle_length()*.25)
+	engine_audio.setup(vehicle_key,kind())
 
 # Approved source models are exterior shells. Reveal an understated cabin
 # seat and floor only with the door open, so closed body appearance is unchanged.
@@ -174,6 +182,10 @@ func _physics_process(delta:float)->void:
 	if driver_door!=null:
 		driver_door.rotation.y=door_angle
 	if cabin_detail!=null:cabin_detail.visible=absf(door_angle)>.12
+	if engine_audio!=null:
+		var cam:Camera3D=get_viewport().get_camera_3d()
+		var dist:float=global_position.distance_to(cam.global_position) if cam!=null else 0.0
+		engine_audio.update_engine(delta,driven or has_npc_driver(),driven,speed,max_speed,dist)
 
 func _safe_motion(motion:Vector3)->Vector3:
 	if motion.length_squared()<.00000001:
@@ -190,8 +202,37 @@ func _safe_motion(motion:Vector3)->Vector3:
 	stopped_by_solid=allowed<.94
 	return motion*allowed
 
+# One pedal behaves like an automatic: brake until stopped, then reverse
+# after a deliberate hold. Gas always requests forward; simultaneous brake
+# and accelerator input gives brake priority.
+func brake_reverse_ready()->bool:
+	return brake_hold_wait>=REVERSE_HOLD_DELAY
+
+func tick_pedal_drive(delta:float,direction:Vector2,brake:bool)->void:
+	if not driven or door_requested or not is_door_closed():
+		brake_hold_wait=0.0
+		tick_drive(delta,Vector2.ZERO,false)
+		return
+	if not brake:
+		brake_hold_wait=0.0
+		tick_drive(delta,direction,false)
+		return
+	if speed>.08:
+		brake_hold_wait=0.0
+		tick_drive(delta,Vector2(direction.x,0),true)
+		return
+	if speed>=-.08:
+		speed=0.0
+		brake_hold_wait=minf(REVERSE_HOLD_DELAY,brake_hold_wait+delta)
+	if speed<-.08 or brake_reverse_ready():
+		brake_hold_wait=REVERSE_HOLD_DELAY
+		tick_drive(delta,Vector2(direction.x,1),false)
+	else:
+		tick_drive(delta,Vector2(direction.x,0),true)
+
 func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 	if not driven:
+		brake_hold_wait=0.0
 		speed=move_toward(speed,0,delta*6.5)
 		HighDetail.animate_wheels(wheel_rig,0.0,0.0,delta,wheel_radius())
 		return
