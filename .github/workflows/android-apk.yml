@@ -63,6 +63,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/download_vehicle_fleet.py
+      - name: Separate the original wheels on all 13 approved models
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/prepare_fleet_wheels.py
+          test "$(find assets/vehicle_fleet -name '*_wheels.glb' | wc -l)" -eq 13
       - name: Generate selective body-paint PBR variants for entire 15-vehicle fleet
         shell: bash
         run: |
@@ -70,6 +76,10 @@ jobs:
           python3 -m pip install --break-system-packages --quiet pillow numpy
           python3 scripts/prepare_vehicle_paints.py
           test "$(find assets/vehicle_paints -name '*.jpg' | wc -l)" -eq 90
+          # Unused raw originals are not packaged into the APK. The runtime
+          # loads the fully rigged versions and the separate paint textures.
+          find assets/vehicle_fleet -maxdepth 1 -type f -name '*.glb' ! -name '*_wheels.glb' -delete
+          rm -f assets/green_sedan.glb assets/black_sedan.glb assets/green_sedan_wheels.glb assets/black_sedan_wheels.glb
       - name: Install Godot editor and templates
         shell: bash
         run: |
