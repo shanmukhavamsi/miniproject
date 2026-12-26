@@ -106,7 +106,7 @@ static func car_wheel_nodes(visual:Node3D)->Dictionary:
 
 static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:float,radius:float=.339)->void:
 	# Each category's real wheel radius affects rotation speed.
-	var radians:float=-travel_m/maxf(radius,.10)
+	var radians:float=travel_m/maxf(radius,.10)
 	for wheel:String in wheels.keys():
 		var data:Dictionary=wheels[wheel]
 		var pivot:Node3D=data["steering_pivot"] as Node3D
@@ -114,7 +114,7 @@ static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:fl
 		if pivot==null or roll==null:
 			continue
 		roll.rotate_x(radians)
-		var target:float=steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") or wheel=="Wheel_F" else 0.0
+		var target:float=-steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") or wheel=="Wheel_F" else 0.0
 		pivot.rotation.y=lerp_angle(pivot.rotation.y,target,clampf(delta*12.0,0.0,1.0))
 
 # Driver front door is Door_R in the source vehicle coordinates.
@@ -172,3 +172,9 @@ static func add_building(parent:Node3D,path:String,height:float)->Node3D:
 	visual.position=Vector3(0,height*.50,0)
 	parent.add_child(visual)
 	return visual
+
+static func forward_for_yaw(yaw:float)->Vector3:
+	return Vector3(-sin(yaw),0,-cos(yaw))
+
+static func right_for_yaw(yaw:float)->Vector3:
+	return Vector3(cos(yaw),0,-sin(yaw))
