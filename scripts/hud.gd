@@ -394,7 +394,7 @@ func _draw()->void:
 		CityMapHUD.draw_radar(self,Vector2(112*u,111*u),84*u,u,player_position,camera_yaw,map_land,map_roads,map_parks,map_beaches,map_traffic)
 		draw_string(font,Vector2(38*u,211*u),local_time_label+"  |  "+district_label,HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("#e4f9e3"))
 	if desktop_mode:
-		var caption_text:String="WASD  Move   SHIFT  Run   SPACE  Jump   E  Enter car" if not in_car else "W  Accelerate   S  Brake / Reverse   A D  Steer   E  Exit"
+		var caption_text:String="ARROWS Move  SHIFT Run  SPACE Jump  E Enter" if not in_car else "UP Gas  DOWN Brake / Reverse  LEFT RIGHT Steer  E Exit"
 		draw_rect(Rect2(Vector2(18*u,s.y-84*u),Vector2(472*u,57*u)),Color(.02,.075,.085,.78))
 		draw_string(font,Vector2(30*u,s.y-62*u),caption_text,HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
 		var extra:String="MOUSE  Look   LMB  Punch   RMB  Kick   ESC  Pause" if not in_car else "MOUSE  Look   C  Camera   L  Paint   ESC  Pause"

@@ -367,7 +367,7 @@ func _on_entered_car()->void:
 	hud.vehicle_title=main_car.get_vehicle_name()
 	yaw=main_car.rotation.y
 	car_manual_orbit_timer=0.0
-	hud.objective="W TO DRIVE | S HOLD TO REVERSE" if desktop_mode else "GAS TO DRIVE | HOLD BRAKE FOR REVERSE"
+	hud.objective="UP DRIVE | DOWN HOLD REVERSE" if desktop_mode else "GAS TO DRIVE | HOLD BRAKE FOR REVERSE"
 
 func _on_exited_car()->void:
 	hud.in_car=false

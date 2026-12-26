@@ -22,17 +22,20 @@ func _test()->void:
 	ok=check(hud.paused,"Escape pause") and ok
 	hud._input(key)
 	ok=check(not hud.paused,"Escape resume") and ok
+	for action:String in ["move_forward","move_back","move_left","move_right"]:
+		var events:=InputMap.action_get_events(action)
+		ok=check(events.size()==1 and events[0] is InputEventKey and events[0].physical_keycode in [KEY_UP,KEY_DOWN,KEY_LEFT,KEY_RIGHT],"Arrow-only "+action) and ok
 	var move:=InputEventMouseMotion.new()
 	move.relative=Vector2(100,-20)
 	hud._input(move)
 	ok=check(hud.take_look_delta().is_equal_approx(Vector2(100,-20)),"mouse camera") and ok
 	Input.action_press("move_forward")
-	ok=check(hud.get_move_vector().y<-.9,"W forward") and ok
+	ok=check(hud.get_move_vector().y<-.9,"UP forward") and ok
 	Input.action_release("move_forward")
 	hud.in_car=true
 	Input.action_press("move_back")
 	hud.get_move_vector()
-	ok=check(hud.brake_held,"S brake / hold reverse") and ok
+	ok=check(hud.brake_held,"DOWN brake / hold reverse") and ok
 	Input.action_release("move_back")
 	hud.in_car=false
 	game.driving_radio.update_mode(true,false)
