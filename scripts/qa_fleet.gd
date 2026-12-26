@@ -42,6 +42,10 @@ func _test()->void:
 		if target!="ocean" or car.paint_key!="ocean":
 			abort("Paint change did not update vehicle: "+key)
 			return
+		var expected_wheels:int=2 if car.kind()=="bike" else 4
+		if car.wheel_rig.size()!=expected_wheels:
+			abort("Original wheel geometry did not rig for "+key+" found "+str(car.wheel_rig.size()))
+			return
 		if car.hull_shape.size.z<float(spec["length"])*.7:
 			abort("Vehicle collider too short: "+key)
 			return
