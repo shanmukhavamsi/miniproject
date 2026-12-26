@@ -22,6 +22,7 @@ const CROWD_ACTIVE_CAP:int=32
 # Keep the full original detail and 63 identities. Only resident/rendered
 # assets near the player consume RAM. Headless QA can exercise the same path.
 var mobile_streaming:bool=false
+var desktop_mode:bool=false
 var startup_complete:bool=false
 var stream_elapsed:float=0
 var pending_stream:Dictionary={}
@@ -36,7 +37,8 @@ const MOBILE_CROWD_RADIUS:float=108.0
 
 
 func _ready() -> void:
-	mobile_streaming=OS.has_feature("android") or "--mobile-qa" in OS.get_cmdline_user_args()
+	desktop_mode=OS.has_feature("windows") or "--desktop-qa" in OS.get_cmdline_user_args()
+	mobile_streaming=OS.has_feature("android") or "--mobile-qa" in OS.get_cmdline_user_args() or desktop_mode
 	if mobile_streaming:
 		HighDetail.seed_mobile_metrics()
 		Engine.max_fps=60
@@ -93,6 +95,7 @@ func _ready() -> void:
 	overlay.layer=3
 	add_child(overlay)
 	hud=CityHUD.new()
+	hud.desktop_mode=desktop_mode
 	overlay.add_child(hud)
 	hud.map_land=city.map_land_rects
 	hud.map_roads=city.map_roads
@@ -364,7 +367,7 @@ func _on_entered_car()->void:
 	hud.vehicle_title=main_car.get_vehicle_name()
 	yaw=main_car.rotation.y
 	car_manual_orbit_timer=0.0
-	hud.objective="GAS TO DRIVE | HOLD BRAKE FOR REVERSE"
+	hud.objective="W TO DRIVE | S HOLD TO REVERSE" if desktop_mode else "GAS TO DRIVE | HOLD BRAKE FOR REVERSE"
 
 func _on_exited_car()->void:
 	hud.in_car=false
@@ -455,7 +458,7 @@ func _physics_process(delta:float) -> void:
 			player.tick_motion(delta,movement,yaw,hud.sprint_held or Input.is_action_pressed("sprint"),hud.take_jump())
 		if not car_actions.busy() and player.attack_kind=="" and elapsed>5:
 			if _closest_approved_vehicle(6.2)!=null:
-				hud.objective="TAP CAR TO OPEN DOOR AND ENTER"
+				hud.objective="E — OPEN DOOR AND ENTER" if desktop_mode else "TAP CAR TO OPEN DOOR AND ENTER"
 			elif elapsed<22:
 				hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
 

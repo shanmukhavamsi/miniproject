@@ -27,6 +27,7 @@ var vehicle_title:String=""
 var sprint_held:bool=false
 var brake_held:bool=false
 var paused:bool=false
+var desktop_mode:bool=false
 signal radio_import_requested
 signal radio_original_requested
 var radio_status:String="COASTLINE AFTERGLOW — ORIGINAL"
@@ -49,6 +50,8 @@ func _ready()->void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_load_layout()
+	if desktop_mode and DisplayServer.get_name()!="headless":
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 func _process(_delta:float)->void:
 	queue_redraw()
@@ -124,7 +127,68 @@ func _setting_command(p:Vector2)->String:
 		return "resume"
 	return ""
 
+func _set_desktop_pause(value:bool)->void:
+	paused=value
+	_clear_holds()
+	cam_change=Vector2.ZERO
+	one_shot_interact=false
+	one_shot_jump=false
+	one_shot_punch=false
+	one_shot_kick=false
+	if DisplayServer.get_name()!="headless":
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+
+func _desktop_fullscreen()->void:
+	if DisplayServer.get_name()=="headless":return
+	var mode:=DisplayServer.window_get_mode()
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+func _desktop_menu_rect(index:int)->Rect2:
+	var s:=get_viewport_rect().size
+	var u:=_scale()
+	return Rect2(Vector2(s.x*.5-155*u,s.y*.5-100*u+float(index)*55*u),Vector2(310*u,45*u))
+
+func _desktop_input(event:InputEvent)->void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.keycode:
+			KEY_ESCAPE:
+				_set_desktop_pause(not paused)
+				return
+			KEY_F11:
+				_desktop_fullscreen()
+				return
+			KEY_ENTER:
+				if paused:_set_desktop_pause(false)
+				return
+		if paused:return
+		match event.keycode:
+			KEY_C:one_shot_camera=true
+			KEY_P:one_shot_punch=true
+			KEY_K:one_shot_kick=true
+			KEY_L:one_shot_paint=true
+	elif event is InputEventMouseMotion and not paused:
+		cam_change+=event.relative
+	elif event is InputEventMouseButton and event.pressed:
+		if paused:
+			if event.button_index!=MOUSE_BUTTON_LEFT:return
+			for i in range(5):
+				if not _desktop_menu_rect(i).has_point(event.position):continue
+				match i:
+					0:_set_desktop_pause(false)
+					1:radio_import_requested.emit()
+					2:radio_original_requested.emit()
+					3:_desktop_fullscreen()
+					4:get_tree().quit()
+				return
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			one_shot_punch=true
+		elif event.button_index==MOUSE_BUTTON_RIGHT:
+			one_shot_kick=true
+
 func _input(event:InputEvent)->void:
+	if desktop_mode:
+		_desktop_input(event)
+		return
 	if event is InputEventScreenTouch:
 		var touch:InputEventScreenTouch=event
 		if touch.pressed:
@@ -329,34 +393,40 @@ func _draw()->void:
 	else:
 		CityMapHUD.draw_radar(self,Vector2(112*u,111*u),84*u,u,player_position,camera_yaw,map_land,map_roads,map_parks,map_beaches,map_traffic)
 		draw_string(font,Vector2(38*u,211*u),local_time_label+"  |  "+district_label,HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("#e4f9e3"))
-	var base:Dictionary=buttons()
+	if desktop_mode:
+		var caption_text:String="WASD  Move   SHIFT  Run   SPACE  Jump   E  Enter car" if not in_car else "W  Accelerate   S  Brake / Reverse   A D  Steer   E  Exit"
+		draw_rect(Rect2(Vector2(18*u,s.y-84*u),Vector2(472*u,57*u)),Color(.02,.075,.085,.78))
+		draw_string(font,Vector2(30*u,s.y-62*u),caption_text,HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
+		var extra:String="MOUSE  Look   LMB  Punch   RMB  Kick   ESC  Pause" if not in_car else "MOUSE  Look   C  Camera   L  Paint   ESC  Pause"
+		draw_string(font,Vector2(30*u,s.y-39*u),extra,HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
+	else:
+		var base:Dictionary=buttons()
 
-	if not in_car:
-		var center:Vector2=Vector2(126*u,s.y-124*u)
-		_circle_ui(center,78*u,Color(.12,.15,.13,.25),Color(.95,.95,.89,.45),3*u)
-		_circle_ui(center+move_vector*66*u,30*u,Color(.58,.71,.73,.55),Color(.94,.96,.89,.52),3*u)
+		if not in_car:
+			var center:Vector2=Vector2(126*u,s.y-124*u)
+			_circle_ui(center,78*u,Color(.12,.15,.13,.25),Color(.95,.95,.89,.45),3*u)
+			_circle_ui(center+move_vector*66*u,30*u,Color(.58,.71,.73,.55),Color(.94,.96,.89,.52),3*u)
 
-	for key:String in base.keys():
-		var pos:Vector2=base[key]
-		var active:bool=_button_down(key)
-		var bgcolor:Color=Color(.20,.16,.12,.60) if not active else Color(.34,.58,.43,.82)
-		_circle_ui(pos,_radius(key),bgcolor,Color(.06,.07,.08,.86),4*u)
-		match key:
-			"turn_left":_draw_steer_arrow(pos,-1,u)
-			"turn_right":_draw_steer_arrow(pos,1,u)
-			"car_gas":_draw_pedal(pos,u,true)
-			"car_brake":
-				_draw_pedal(pos,u,false)
-				_draw_center_text(pos+Vector2(0,38*u),"BRAKE / REV",10*u)
-			"pause":_draw_center_text(pos,"II",19*u)
-			"interact":_draw_center_text(pos,"EXIT" if in_car else "CAR",16*u)
-			"camera":_draw_center_text(pos,"CAM",15*u)
-			"jump":_draw_center_text(pos,"JUMP",16*u)
-			"sprint":_draw_center_text(pos,"RUN",16*u)
-			"punch":_draw_center_text(pos,"PUNCH",12*u)
-			"kick":_draw_center_text(pos,"KICK",15*u)
-			"paint":_draw_center_text(pos,"PAINT",13*u)
-
+		for key:String in base.keys():
+			var pos:Vector2=base[key]
+			var active:bool=_button_down(key)
+			var bgcolor:Color=Color(.20,.16,.12,.60) if not active else Color(.34,.58,.43,.82)
+			_circle_ui(pos,_radius(key),bgcolor,Color(.06,.07,.08,.86),4*u)
+			match key:
+				"turn_left":_draw_steer_arrow(pos,-1,u)
+				"turn_right":_draw_steer_arrow(pos,1,u)
+				"car_gas":_draw_pedal(pos,u,true)
+				"car_brake":
+					_draw_pedal(pos,u,false)
+					_draw_center_text(pos+Vector2(0,38*u),"BRAKE / REV",10*u)
+				"pause":_draw_center_text(pos,"II",19*u)
+				"interact":_draw_center_text(pos,"EXIT" if in_car else "CAR",16*u)
+				"camera":_draw_center_text(pos,"CAM",15*u)
+				"jump":_draw_center_text(pos,"JUMP",16*u)
+				"sprint":_draw_center_text(pos,"RUN",16*u)
+				"punch":_draw_center_text(pos,"PUNCH",12*u)
+				"kick":_draw_center_text(pos,"KICK",15*u)
+				"paint":_draw_center_text(pos,"PAINT",13*u)
 	var head_rect:=Rect2(Vector2(s.x*.5-174*u,12*u),Vector2(348*u,57*u))
 	draw_rect(head_rect,Color(.02,.075,.085,.68))
 	draw_string(font,head_rect.position+Vector2(13*u,22*u),"COASTLINE CITY HD / "+("DRIVING" if in_car else "ON FOOT"),HORIZONTAL_ALIGNMENT_LEFT,-1,int(15*u),Color("addfcb"))
@@ -369,11 +439,27 @@ func _draw()->void:
 		draw_string(font,meter+Vector2(-36*u,6*u),str(speed),HORIZONTAL_ALIGNMENT_LEFT,-1,int(29*u),Color("fbfff5"))
 		draw_string(font,meter+Vector2(-24*u,27*u),"KM/H",HORIZONTAL_ALIGNMENT_LEFT,-1,int(11*u),Color("b3d2ca"))
 		draw_string(font,meter+Vector2(-7*u,-22*u),"R" if reverse_selected else "D",HORIZONTAL_ALIGNMENT_LEFT,-1,int(17*u),Color("f9b054") if reverse_selected else Color("b3e6b0"))
-	else:
+	elif not desktop_mode:
 		var caption:Rect2=Rect2(Vector2(20*u,s.y-45*u),Vector2(255*u,30*u))
 		draw_rect(caption,Color(.02,.08,.09,.53))
 		draw_string(font,caption.position+Vector2(10*u,21*u),district_label+" | "+local_time_label,HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
-	if paused:_draw_settings(s,u,font)
+	if paused:
+		if desktop_mode:_draw_desktop_settings(s,u,font)
+		else:_draw_settings(s,u,font)
+
+func _draw_desktop_settings(s:Vector2,u:float,font:Font)->void:
+	draw_rect(Rect2(Vector2.ZERO,s),Color(.02,.04,.05,.76))
+	_draw_center_text(Vector2(s.x*.5,s.y*.5-152*u),"COASTLINE CITY HD",31*u)
+	_draw_center_text(Vector2(s.x*.5,s.y*.5-120*u),"DESKTOP EDITION • PAUSED",16*u)
+	var labels:Array[String]=["RESUME  [ESC / ENTER]","IMPORT LOCAL MP3","DEFAULT RADIO","FULLSCREEN  [F11]","QUIT GAME"]
+	for i in range(labels.size()):
+		var rect:=_desktop_menu_rect(i)
+		var hover:=rect.has_point(get_viewport().get_mouse_position())
+		draw_rect(rect,Color(.19,.47,.40,.98) if hover else Color(.10,.19,.23,.95))
+		draw_rect(rect,Color(.66,.83,.76,.52),false,1*u)
+		_draw_center_text(rect.get_center(),labels[i],17*u)
+	_draw_center_text(Vector2(s.x*.5,s.y*.5+190*u),radio_status,13*u)
+	draw_string(font,Vector2(26*u,s.y-35*u),"Hero & NPC animation source: vinish.dev (CC BY 4.0) | CC0 NPCs, cars & buildings: mint.gg | PBR: ambientCG",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("bfcfc7"))
 
 func _draw_settings(s:Vector2,u:float,font:Font)->void:
 	draw_rect(Rect2(Vector2.ZERO,s),Color(.02,.04,.05,.42) if customize_mode else Color(.02,.04,.05,.63))
