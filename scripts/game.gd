@@ -3,6 +3,7 @@ extends Node3D
 var city:CoastCity
 var player:FreeRoamPlayer
 var main_car:CityVehicle
+var fleet:Array[CityVehicle]=[]
 var camera:Camera3D
 var hud:CityHUD
 var yaw:float=0.0
@@ -21,9 +22,12 @@ func _ready() -> void:
 	player.position=city.player_spawn
 	add_child(player)
 	main_car=CityVehicle.new()
+	main_car.configure_vehicle("green_sedan","original")
 	main_car.position=city.car_spawn
 	main_car.rotation.y=-.12
 	add_child(main_car)
+	fleet.append(main_car)
+	_spawn_approved_vehicle_fleet()
 	_spawn_people_and_traffic()
 	camera=Camera3D.new()
 	camera.fov=69.0
@@ -86,8 +90,11 @@ func _spawn_people_and_traffic() -> void:
 		else:
 			npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
 		add_child(npc)
+	var ai_models:Array[String]=["blue_hatchback_car","yellow_taxi_cab","black_suv","green_sedan","blue_pickup_truck","black_sedan","blue_sports_car","city_transit_bus","coach_tour_bus","luxury_sleeper_bus"]
 	for i in range(10):
 		var npc_car:=CityTraffic.new()
+		npc_car.vehicle_key=ai_models[i]
+		npc_car.paint_key=VehicleCatalog.COLOR_KEYS[(i+1)%VehicleCatalog.COLOR_KEYS.size()]
 		var line:int=i%5 - 2
 		var point:float=-174 + fposmod(float(i*21),344.0)
 		if i%2==0:
@@ -102,9 +109,51 @@ func _spawn_people_and_traffic() -> void:
 			npc_car.rotation.y=-PI*.5 if npc_car.direction_==1 else PI*.5
 		add_child(npc_car)
 
+
+func _spawn_approved_vehicle_fleet()->void:
+	# One parked, solid model of every approved vehicle is visible in-world.
+	# Parked models are spaced along the east/west road; large buses are
+	# given extra clearance so their colliders don't overlap.
+	var keys:Array[String]=[
+		"black_sedan","blue_sports_car","black_suv","blue_hatchback_car",
+		"blue_pickup_truck","yellow_taxi_cab","blue_sport_bike_motorcycle",
+		"black_cruiser_motorcycle","cafe_racer_motorcycle","blue_motocross_bike",
+		"city_transit_bus","indian_state_transport_bus","coach_tour_bus",
+		"luxury_sleeper_bus"
+	]
+	var sites:Array[Vector3]=[
+		Vector3(-18,0,-5.4),Vector3(-34,0,-5.4),Vector3(-49,0,-5.4),
+		Vector3(-64,0,-5.4),Vector3(-86,0,-5.4),Vector3(-102,0,-5.4),
+		Vector3(27,0,5.5),Vector3(40,0,5.5),Vector3(53,0,5.5),
+		Vector3(65,0,5.5),Vector3(97,0,4.5),Vector3(115,0,4.5),
+		Vector3(135,0,4.5),Vector3(155,0,4.5)
+	]
+	for i in range(keys.size()):
+		var parked:=CityVehicle.new()
+		var paint:String=VehicleCatalog.COLOR_KEYS[(i%6)+1]
+		parked.configure_vehicle(keys[i],paint)
+		parked.position=sites[i]
+		parked.rotation.y=PI*.5
+		add_child(parked)
+		fleet.append(parked)
+
+func _closest_approved_vehicle(max_distance:float)->CityVehicle:
+	var nearest:CityVehicle=null
+	var distance_:float=max_distance
+	for vehicle:CityVehicle in fleet:
+		if not is_instance_valid(vehicle):continue
+		if not vehicle.is_car_stopped():continue
+		var here:float=player.global_position.distance_to(vehicle.driver_door_stand())
+		if here<distance_:
+			nearest=vehicle
+			distance_=here
+	return nearest
+
+
 func _on_entered_car()->void:
 	hud.in_car=true
 	hud.reverse_selected=false
+	hud.vehicle_title=main_car.get_vehicle_name()
 	yaw=main_car.rotation.y
 	car_manual_orbit_timer=0.0
 	hud.objective="DRIVE WITH LEFT / RIGHT + GAS / BRAKE"
@@ -112,6 +161,7 @@ func _on_entered_car()->void:
 func _on_exited_car()->void:
 	hud.in_car=false
 	hud.reverse_selected=false
+	hud.vehicle_title=""
 	hud.objective="EXPLORE THE NEIGHBORHOOD"
 
 func _on_car_action_refused(reason:String)->void:
@@ -146,12 +196,23 @@ func _physics_process(delta:float) -> void:
 	if hud.take_interact() and not car_actions.busy():
 		if player.is_driving:
 			if car_actions.begin_exit():
-				hud.objective="OPENING DRIVER DOOR — GETTING OUT"
-		elif player.global_position.distance_to(main_car.driver_door_stand())<7.25:
-			if car_actions.begin_enter():
-				hud.objective="WALKING TO DRIVER DOOR — ENTERING"
+				hud.objective="STOPPED — GETTING OUT"
 		else:
-			hud.objective="MOVE CLOSER TO THE DRIVER DOOR"
+			var selected:CityVehicle=_closest_approved_vehicle(8.8)
+			if selected!=null:
+				main_car=selected
+				car_actions.setup(player,main_car)
+				if car_actions.begin_enter():
+					hud.objective="BOARDING "+main_car.get_vehicle_name().to_upper()
+			else:
+				hud.objective="MOVE CLOSER TO A PARKED VEHICLE"
+	if hud.take_paint():
+		var paint_target:CityVehicle=main_car if player.is_driving else _closest_approved_vehicle(9.0)
+		if paint_target!=null:
+			var new_paint:String=paint_target.next_paint()
+			hud.objective=paint_target.get_vehicle_name().to_upper()+" — "+VehicleCatalog.color_description(new_paint).to_upper()
+		else:
+			hud.objective="APPROACH A VEHICLE TO CHANGE ITS COLOUR"
 
 	if not car_actions.busy() and not player.is_driving:
 		if hud.take_punch():
@@ -175,7 +236,13 @@ func _physics_process(delta:float) -> void:
 	var movement:Vector2=hud.get_move_vector()
 	if main_car.driven:
 		main_car.tick_drive(delta,movement,hud.brake_held)
-		player.global_position=main_car.global_position+Vector3(0,.5,0)
+		if main_car.is_bike():
+			player.global_position=main_car.driver_seat_pos()+Vector3(0,-.45,0)
+			player.visible=true
+			player.model.global_rotation.y=main_car.global_rotation.y
+		else:
+			player.global_position=main_car.global_position+Vector3(0,.5,0)
+			player.visible=false
 		car_manual_orbit_timer=maxf(0.0,car_manual_orbit_timer-delta)
 		if car_manual_orbit_timer<=0.0:
 			yaw=lerp_angle(yaw,main_car.rotation.y,clampf(delta*5.1,0,1))
@@ -184,7 +251,7 @@ func _physics_process(delta:float) -> void:
 		if not car_actions.busy():
 			player.tick_motion(delta,movement,yaw,hud.sprint_held or Input.is_action_pressed("sprint"),hud.take_jump())
 		if not car_actions.busy() and player.attack_kind=="" and elapsed>5:
-			if player.global_position.distance_to(main_car.driver_door_stand())<6.2:
+			if _closest_approved_vehicle(6.2)!=null:
 				hud.objective="TAP CAR TO OPEN DOOR AND ENTER"
 			elif elapsed<22:
 				hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
@@ -199,3 +266,4 @@ func _physics_process(delta:float) -> void:
 	hud.player_position=target_pos
 	hud.camera_yaw=yaw
 	hud.speed=main_car.speed_kmh()
+	hud.vehicle_title=main_car.get_vehicle_name() if player.is_driving else ""
