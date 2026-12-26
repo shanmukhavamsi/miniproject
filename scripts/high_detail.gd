@@ -4,8 +4,8 @@ class_name HighDetail
 ## The six approved GLBs are imported as Godot PackedScenes.
 ## Their authored PBR materials and texture maps are retained intact.
 
-const GREEN: String = "res://assets/green_sedan_wheels.glb"
-const BLACK: String = "res://assets/black_sedan_wheels.glb"
+const GREEN: String = "res://assets/green_sedan_rigged.glb"
+const BLACK: String = "res://assets/black_sedan_rigged.glb"
 const MAN: String = "res://assets/casual_man.glb"
 const RUNNER: String = "res://assets/street_runner.glb"
 const CITY_BUILDING: String = "res://assets/realistic_city_building.glb"
@@ -63,6 +63,14 @@ static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:fl
 		roll.rotate_x(radians)
 		var target:float=steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") else 0.0
 		pivot.rotation.y=lerp_angle(pivot.rotation.y,target,clampf(delta*12.0,0.0,1.0))
+
+# Driver front door is Door_R in the source vehicle coordinates.
+# The GLB vehicle mesh itself is rotated PI so source +X faces game left.
+static func find_driver_door(visual:Node3D)->Node3D:
+	return visual.find_child("Door_R",true,false) as Node3D
+
+static func has_valid_door_rig(visual:Node3D)->bool:
+	return visual.find_child("Door_R",true,false)!=null and visual.find_child("Door_L",true,false)!=null
 
 static func add_character(parent:Node3D,path:String)->Dictionary:
 	var visual:Node3D=imported_model(path)
