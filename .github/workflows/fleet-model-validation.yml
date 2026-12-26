@@ -1,0 +1,25 @@
+name: Validate 13 Approved Fleet Models
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/download_vehicle_fleet.py'
+      - '.github/workflows/fleet-model-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  models:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and analyze all 13 original CC0 vehicle GLBs
+        run: python3 scripts/download_vehicle_fleet.py
+      - name: Upload exact approved GLB bundle and metadata for wheel-rig analysis
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coastline-13-Approved-Fleet
+          path: assets/vehicle_fleet/
+          if-no-files-found: error
+          retention-days: 15
