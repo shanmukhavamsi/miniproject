@@ -76,6 +76,18 @@ static func paint_vehicle(visual:Node3D,key:String,color:String)->void:
 # The original CC0 sedans had all 4 wheels fused into one mesh.
 # The build step splits the ORIGINAL triangles into named wheel pivots; UVs,
 # normals, geometry and the approved textures remain unchanged.
+static func fleet_wheel_nodes(visual:Node3D,kind:String)->Dictionary:
+	var nodes:Dictionary={}
+	var names:Array[String]=["Wheel_F","Wheel_R"] if kind=="bike" else ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]
+	for name:String in names:
+		var pivot:Node3D=visual.find_child(name,true,false) as Node3D
+		var rolling:Node3D=visual.find_child(name+"_Roll",true,false) as Node3D
+		if pivot!=null and rolling!=null:
+			nodes[name]={"steering_pivot":pivot,"roll_pivot":rolling}
+		else:
+			push_error("Approved fleet wheel rig missing: "+name)
+	return nodes
+
 static func car_wheel_nodes(visual:Node3D)->Dictionary:
 	var wheels:Dictionary={}
 	for name:String in ["Wheel_FL","Wheel_FR","Wheel_RL","Wheel_RR"]:
@@ -90,9 +102,9 @@ static func car_wheel_nodes(visual:Node3D)->Dictionary:
 		wheels[name]={"steering_pivot":pivot,"roll_pivot":roll}
 	return wheels
 
-static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:float)->void:
-	# Mesh wheel radius ~0.14 model units * 2.42 = 0.339 metres.
-	var radians:float=-travel_m/.339
+static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:float,radius:float=.339)->void:
+	# Each category's real wheel radius affects rotation speed.
+	var radians:float=-travel_m/maxf(radius,.10)
 	for wheel:String in wheels.keys():
 		var data:Dictionary=wheels[wheel]
 		var pivot:Node3D=data["steering_pivot"] as Node3D
@@ -100,7 +112,7 @@ static func animate_wheels(wheels:Dictionary,travel_m:float,steer:float,delta:fl
 		if pivot==null or roll==null:
 			continue
 		roll.rotate_x(radians)
-		var target:float=steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") else 0.0
+		var target:float=steer*.40 if wheel.ends_with("FL") or wheel.ends_with("FR") or wheel=="Wheel_F" else 0.0
 		pivot.rotation.y=lerp_angle(pivot.rotation.y,target,clampf(delta*12.0,0.0,1.0))
 
 # Driver front door is Door_R in the source vehicle coordinates.
