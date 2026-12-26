@@ -145,7 +145,11 @@ func set_transition_no_collision(enabled:bool)->void:
 func enter_vehicle()->void:
 	is_driving=true
 	is_transitioning=false
-	visible=false
+	visible=true
+	transition_idle()
+	var animator:AnimationPlayer=character_state.get("animator") as AnimationPlayer
+	if animator!=null:animator.pause()
+	VehicleOccupant.seat_pose(skeleton)
 	set_collision_layer_value(1,false)
 	set_collision_mask_value(1,false)
 	velocity=Vector3.ZERO
@@ -158,6 +162,9 @@ func emerge_from_vehicle(position_:Vector3)->void:
 	set_collision_layer_value(1,false)
 	set_collision_mask_value(1,false)
 	velocity=Vector3.ZERO
+	if skeleton!=null:skeleton.reset_bone_poses()
+	last_motion=""
+	character_state["last_clip"]=""
 	transition_walk()
 
 func finish_exit()->void:
