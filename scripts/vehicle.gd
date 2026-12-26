@@ -159,12 +159,19 @@ func driver_door_stand()->Vector3:
 # source +Z points toward the front; imported visual rotation maps it to -Z.
 # Saddle point is surface; wrist/ankle use real grip/peg center with anatomy offset.
 const BIKE_SEATING:Dictionary={
-	"blue_sport_bike_motorcycle":{"saddle":Vector3(0,.215,-.29),"grip":Vector3(.35,.40,.40),"peg":Vector3(.22,-.27,-.25),"lean":.80},
-	"black_cruiser_motorcycle":{"saddle":Vector3(0,.055,-.33),"grip":Vector3(.36,.40,.18),"peg":Vector3(.27,-.32,.04),"lean":.28},
+	"blue_sport_bike_motorcycle":{"saddle":Vector3(0,.215,-.29),"grip":Vector3(.35,.40,.40),"peg":Vector3(.22,-.27,-.25),"lean":.92},
+	"black_cruiser_motorcycle":{"saddle":Vector3(0,.055,-.33),"grip":Vector3(.36,.40,.18),"peg":Vector3(.27,-.32,.04),"lean":.42},
 	"cafe_racer_motorcycle":{"saddle":Vector3(0,.18,-.29),"grip":Vector3(.36,.48,.35),"peg":Vector3(.20,-.28,-.18),"lean":.75},
 	"blue_motocross_bike":{"saddle":Vector3(0,.34,-.19),"grip":Vector3(.35,.62,.18),"peg":Vector3(.20,-.10,-.10),"lean":.30},
 }
 
+# Measured chassis/floor and roof at driver coordinates (meters).
+const CAR_CABIN_HEIGHTS:Dictionary={
+	"green_sedan":Vector2(.55,.36),"black_sedan":Vector2(.55,.36),
+	"silver_sedan_car":Vector2(.55,.35),"black_suv":Vector2(.81,.60),
+	"black_crossover_suv":Vector2(.61,.41),"blue_pickup_truck":Vector2(1.00,.82),
+	"yellow_taxi_cab":Vector2(.60,.36),
+}
 func driver_body_scale()->float:
 	if is_bike():return 1.0
 	return .85 if kind()=="car" and vehicle_height()<1.75 else .95
@@ -178,6 +185,7 @@ func driver_seat_pos()->Vector3:
 		var saddle:Vector3=BIKE_SEATING[vehicle_key]["saddle"]
 		return visual.to_global(saddle)+body.global_basis.y.normalized()*.10
 	var pos:=Vector3(-vehicle_width()*.255,maxf(.42,vehicle_height()*.32),-vehicle_length()*.055)
+	if kind()=="car":pos.y=(CAR_CABIN_HEIGHTS[vehicle_key] as Vector2).x
 	if kind()=="bus":pos=Vector3(-vehicle_width()*.27,vehicle_height()*.36,-vehicle_length()*.33)
 	return body.to_global(pos)
 
@@ -195,7 +203,7 @@ func driver_ankle_target(side:float)->Vector3:
 		peg.x*=-side
 		return visual.to_global(peg)+body.global_basis.y.normalized()*.075+body.global_basis.z.normalized()*.04
 	var local:Vector3=body.to_local(driver_seat_pos())
-	return body.to_global(Vector3(local.x+side*.13,maxf(.11,local.y-.42),local.z-.44))
+	return body.to_global(Vector3(local.x+side*.13,(CAR_CABIN_HEIGHTS[vehicle_key] as Vector2).y if kind()=="car" else maxf(.45,local.y-.42),local.z-.44))
 
 func driver_exit_pos()->Vector3:
 	if not is_bike():return driver_door_stand()-global_transform.basis.x*.65

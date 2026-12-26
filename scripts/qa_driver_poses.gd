@@ -33,6 +33,23 @@ func _roof_clearance(car:CityVehicle,head:Vector3)->float:
 		minimum=minf(minimum,highest)
 	return minimum
 
+func _shoe_floor_clearance(car:CityVehicle,shoe:Vector3)->float:
+	var up:Vector3=car.body.global_basis.y.normalized()
+	var from:Vector3=shoe-up*5.0
+	var lowest:float=999.0
+	for node:Node in car.visual.find_children("*","MeshInstance3D",true,false):
+		var inst:MeshInstance3D=node as MeshInstance3D
+		if inst.mesh==null:continue
+		for j:int in inst.mesh.get_surface_count():
+			var arr:Array=inst.mesh.surface_get_arrays(j)
+			var verts:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
+			var ids:PackedInt32Array=arr[Mesh.ARRAY_INDEX]
+			if ids.is_empty():continue
+			for k:int in range(0,ids.size(),3):
+				var hit:Variant=Geometry3D.ray_intersects_triangle(from,up,inst.to_global(verts[ids[k]]),inst.to_global(verts[ids[k+1]]),inst.to_global(verts[ids[k+2]]))
+				if hit!=null:lowest=minf(lowest,(hit-shoe).dot(up))
+	return -lowest
+
 func _verify(car:CityVehicle,rig:Skeleton3D,label:String)->bool:
 	var hip:Vector3=VehicleOccupant.bone_point(rig,"Hips")
 	if hip.distance_to(car.driver_seat_pos())>.035:
@@ -58,6 +75,13 @@ func _verify(car:CityVehicle,rig:Skeleton3D,label:String)->bool:
 		var wrist_err:float=wrist.distance_to(car.driver_wrist_target(side_))
 		var ankle_err:float=ankle.distance_to(car.driver_ankle_target(side_))
 		print("LIMB ",label," ",side," wrist error ",wrist_err," ankle error ",ankle_err," world wrist ",car.body.to_local(wrist)," target ",car.body.to_local(car.driver_wrist_target(side_)))
+		if car.kind()=="car":
+			var sole:Vector3=ankle-car.body.global_basis.y.normalized()*.08
+			var floor_gap:float=_shoe_floor_clearance(car,sole)
+			print("FLOOR ",label," ",side," actual mesh clearance ",floor_gap)
+			if floor_gap<-.015:
+				fail(label+" shoe below the chassis floor")
+				return false
 		if wrist_err>.10 or ankle_err>.10:
 			fail(label+" "+side+" wrist/ankle too far from grip/peg/controls")
 			return false
