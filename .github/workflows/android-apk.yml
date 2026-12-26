@@ -154,6 +154,32 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 75 "$GODOT" --headless --path . --script res://scripts/qa_driving_radio.gd 2>&1 | tee /tmp/coast-driving-radio.log
           grep -q 'DRIVING RADIO QA PASSED' /tmp/coast-driving-radio.log
+      - name: Verify private radio with generated synthetic MP3 only
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          mkdir -p audio
+          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=2 -c:a libmp3lame audio/user_radio_000.mp3
+          ffmpeg -v error -f lavfi -i sine=frequency=550:duration=2 -c:a libmp3lame audio/user_radio_001.mp3
+          mkdir -p /tmp/coast-private-radio-qa
+          XDG_DATA_HOME=/tmp/coast-private-radio-qa timeout 45 "$GODOT" --headless --path . --script res://scripts/qa_private_radio.gd | tee /tmp/coast-private-radio.log
+          grep -q 'PRIVATE RADIO QA PASSED' /tmp/coast-private-radio.log
+          rm -rf audio /tmp/coast-private-radio-qa
+      - name: Verify morning to night transitions and mobile light budget
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 60 "$GODOT" --headless --path . --script res://scripts/qa_day_night.gd 2>&1 | tee /tmp/coast-day-night.log
+          grep -q 'DAY NIGHT QA PASSED' /tmp/coast-day-night.log
+      - name: Verify expanded city routes, bridge surfaces and ambient activity
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 100 "$GODOT" --headless --path . --script res://scripts/qa_city_world.gd 2>&1 | tee /tmp/coast-world.log
+          grep -q 'CITY WORLD QA PASSED' /tmp/coast-world.log
       - name: Verify all vehicle rider and driver skeletal poses
         shell: bash
         run: |
@@ -207,6 +233,13 @@ jobs:
           GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
           timeout 180 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_vehicle_visual.gd 2>&1 | tee /tmp/coast-visual.log
           grep -q 'VEHICLE VISUAL QA PASSED' /tmp/coast-visual.log
+      - name: Render actual expanded coast and changing city lighting
+        shell: bash
+        run: |
+          set -euo pipefail
+          GODOT=/tmp/coastgodot/Godot_v4.8-stable_linux.x86_64
+          timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-method gl_compatibility --resolution 960x540 --path . --script res://scripts/qa_city_visual.gd 2>&1 | tee /tmp/coast-city-visual.log
+          grep -q 'CITY VISUAL QA PASSED' /tmp/coast-city-visual.log
       - name: Upload visual regression evidence
         uses: actions/upload-artifact@v4
         if: always()

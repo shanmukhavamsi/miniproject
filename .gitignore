@@ -1,0 +1,4 @@
+
+# User-provided audio is never committed to the public project.
+/audio/user_radio*.mp3
+/private_radio/

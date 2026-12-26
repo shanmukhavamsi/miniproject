@@ -16,6 +16,17 @@ var stun_time:float=0.0
 var knockback:Vector3=Vector3.ZERO
 var health:int=4
 var character_asset:String=""
+var walk_route:PackedVector3Array=PackedVector3Array()
+var walk_index:int=0
+var walk_direction:int=1
+var pause_at_waypoint:float=0.0
+
+func configure_route(points:PackedVector3Array)->void:
+	walk_route=points.duplicate()
+	walk_index=0
+	walk_direction=1
+	if walk_route.size()>0:position=walk_route[0]
+
 
 func _ready()->void:
 	name="SolidPedestrian"
@@ -40,6 +51,12 @@ func _ready()->void:
 	_find_dest()
 
 func _find_dest()->void:
+	if walk_route.size()>1:
+		if walk_index+walk_direction<0 or walk_index+walk_direction>=walk_route.size():
+			walk_direction=-walk_direction
+		walk_index+=walk_direction
+		destination=walk_route[walk_index]
+		return
 	var step:float=rng.randf_range(5,16)
 	var axis:Vector3=Vector3(1,0,0) if rng.randi()%2==0 else Vector3(0,0,1)
 	destination=home+axis*(step if rng.randf()<.5 else -step)
@@ -62,9 +79,20 @@ func _physics_process(delta:float)->void:
 		knockback=knockback.move_toward(Vector3.ZERO,delta*13)
 		move_and_slide()
 		return
+	if pause_at_waypoint>0.0:
+		pause_at_waypoint-=delta
+		velocity.x=0
+		velocity.z=0
+		move_and_slide()
+		if pause_at_waypoint<=0:HighDetail.play_clip(anim_state,"Walk",.2)
+		return
 	var diff:Vector3=destination-global_position
+	diff.y=0
 	if diff.length()<.65:
 		_find_dest()
+		if walk_route.size()>1 and rng.randf()<.27:
+			pause_at_waypoint=rng.randf_range(.7,2.3)
+			HighDetail.play_clip(anim_state,"Idle",.2)
 		return
 	var towards:Vector3=diff.normalized()
 	velocity.x=towards.x*speed

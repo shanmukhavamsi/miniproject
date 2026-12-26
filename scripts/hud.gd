@@ -27,6 +27,16 @@ var vehicle_title:String=""
 var sprint_held:bool=false
 var brake_held:bool=false
 var paused:bool=false
+signal radio_import_requested
+signal radio_original_requested
+var radio_status:String="COASTLINE AFTERGLOW — ORIGINAL"
+var district_label:String="PALM AVENUE"
+var local_time_label:String="07:20"
+var map_land:Array=[]
+var map_roads:Array=[]
+var map_parks:Array=[]
+var map_beaches:Array=[]
+var map_traffic:Array=[]
 
 # Optional control-layout editor and per-device persistence.
 var customize_mode:bool=false
@@ -101,6 +111,11 @@ func _hit_button(p:Vector2)->String:
 func _setting_command(p:Vector2)->String:
 	var s:Vector2=get_viewport_rect().size
 	var u:float=_scale()
+	if not customize_mode:
+		if Rect2(Vector2(s.x*.5-210*u,s.y*.5-118*u),Vector2(190*u,48*u)).has_point(p):
+			return "radio_import"
+		if Rect2(Vector2(s.x*.5+20*u,s.y*.5-118*u),Vector2(190*u,48*u)).has_point(p):
+			return "radio_original"
 	if Rect2(Vector2(s.x*.5-210*u, s.y*.5+20*u),Vector2(190*u,50*u)).has_point(p):
 		return "edit" if not customize_mode else "done"
 	if Rect2(Vector2(s.x*.5+20*u, s.y*.5+20*u),Vector2(190*u,50*u)).has_point(p):
@@ -116,6 +131,12 @@ func _input(event:InputEvent)->void:
 			if paused:
 				var command:String=_setting_command(touch.position)
 				match command:
+					"radio_import":
+						radio_import_requested.emit()
+						return
+					"radio_original":
+						radio_original_requested.emit()
+						return
 					"edit":
 						customize_mode=true
 						return
@@ -303,7 +324,11 @@ func _draw()->void:
 	var s:Vector2=get_viewport_rect().size
 	var u:float=_scale()
 	var font:Font=ThemeDB.fallback_font
-	_draw_minimap(Vector2(112*u,111*u),84*u,u)
+	if map_land.is_empty():
+		_draw_minimap(Vector2(112*u,111*u),84*u,u)
+	else:
+		CityMapHUD.draw_radar(self,Vector2(112*u,111*u),84*u,u,player_position,camera_yaw,map_land,map_roads,map_parks,map_beaches,map_traffic)
+		draw_string(font,Vector2(38*u,211*u),local_time_label+"  |  "+district_label,HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("#e4f9e3"))
 	var base:Dictionary=buttons()
 
 	if not in_car:
@@ -347,7 +372,7 @@ func _draw()->void:
 	else:
 		var caption:Rect2=Rect2(Vector2(20*u,s.y-45*u),Vector2(255*u,30*u))
 		draw_rect(caption,Color(.02,.08,.09,.53))
-		draw_string(font,caption.position+Vector2(10*u,21*u),"PALM AVENUE | THE COAST",HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
+		draw_string(font,caption.position+Vector2(10*u,21*u),district_label+" | "+local_time_label,HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
 	if paused:_draw_settings(s,u,font)
 
 func _draw_settings(s:Vector2,u:float,font:Font)->void:
@@ -356,6 +381,14 @@ func _draw_settings(s:Vector2,u:float,font:Font)->void:
 	draw_string(font,Vector2(s.x*.5-177*u,s.y*.5-35*u),header,HORIZONTAL_ALIGNMENT_LEFT,-1,int(25*u),Color("fbfbec"))
 	if customize_mode:
 		draw_string(font,Vector2(s.x*.5-220*u,s.y*.5-6*u),"MOVE LEFT / RIGHT, GAS AND BRAKE TO YOUR PREFERRED POSITIONS",HORIZONTAL_ALIGNMENT_LEFT,-1,int(12*u),Color("d6e9dc"))
+	if not customize_mode:
+		var radio_left:Rect2=Rect2(Vector2(s.x*.5-210*u,s.y*.5-118*u),Vector2(190*u,48*u))
+		var radio_right:Rect2=Rect2(Vector2(s.x*.5+20*u,s.y*.5-118*u),Vector2(190*u,48*u))
+		draw_rect(radio_left,Color(.22,.32,.48,.95))
+		draw_rect(radio_right,Color(.25,.31,.38,.95))
+		_draw_center_text(radio_left.get_center(),"IMPORT MP3",16*u)
+		_draw_center_text(radio_right.get_center(),"DEFAULT RADIO",15*u)
+		_draw_center_text(Vector2(s.x*.5,s.y*.5+155*u),radio_status,13*u)
 	var left:Rect2=Rect2(Vector2(s.x*.5-210*u,s.y*.5+20*u),Vector2(190*u,50*u))
 	var right:Rect2=Rect2(Vector2(s.x*.5+20*u,s.y*.5+20*u),Vector2(190*u,50*u))
 	var bottom:Rect2=Rect2(Vector2(s.x*.5-90*u,s.y*.5+86*u),Vector2(180*u,48*u))

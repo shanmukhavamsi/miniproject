@@ -297,7 +297,7 @@ func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 	var fwd:Vector3=-global_transform.basis.z
 	var motion:Vector3=fwd*speed*delta
 	var travel_m:float=0.0
-	if absf((global_position+motion).x)<190 and absf((global_position+motion).z)<190:
+	if absf((global_position+motion).x)<410 and absf((global_position+motion).z)<410:
 		var safe:Vector3=_safe_motion(motion)
 		global_position+=safe
 		travel_m=safe.dot(fwd.normalized())

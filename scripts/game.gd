@@ -13,6 +13,8 @@ var camera_near:bool=false
 var car_manual_orbit_timer:float=0.0
 var car_actions:CarActionController
 var driving_radio:DrivingRadio
+var day_night:CityDayNight
+var living_world:CityLivingWorld
 
 func _ready() -> void:
 	_add_environment()
@@ -30,10 +32,18 @@ func _ready() -> void:
 	fleet.append(main_car)
 	_spawn_approved_vehicle_fleet()
 	_spawn_people_and_traffic()
+	day_night.refresh_targets()
+	living_world=CityLivingWorld.new()
+	add_child(living_world)
+	var routes:Array=[
+		PackedVector3Array([Vector3(221,-.4,-158),Vector3(251,-.4,-118),Vector3(265,-.4,115),Vector3(230,-.4,165)]),
+		PackedVector3Array([Vector3(-110,-.4,350),Vector3(195,-.4,350),Vector3(205,-.4,380),Vector3(-110,-.4,380)])
+	]
+	living_world.configure(routes,Vector3(-235,105,0))
 	camera=Camera3D.new()
 	camera.fov=69.0
 	camera.near=.09
-	camera.far=600.0
+	camera.far=1100.0
 	camera.current=true
 	add_child(camera)
 	var overlay:=CanvasLayer.new()
@@ -41,9 +51,15 @@ func _ready() -> void:
 	add_child(overlay)
 	hud=CityHUD.new()
 	overlay.add_child(hud)
+	hud.map_land=city.map_land_rects
+	hud.map_roads=city.map_roads
+	hud.map_parks=city.map_parks
+	hud.map_beaches=city.map_beaches
 	driving_radio=DrivingRadio.new()
 	driving_radio.name="DrivingRadio"
 	add_child(driving_radio)
+	hud.radio_import_requested.connect(driving_radio.request_import)
+	hud.radio_original_requested.connect(driving_radio.select_default)
 	car_actions=CarActionController.new()
 	car_actions.name="CarEntryExitActions"
 	add_child(car_actions)
@@ -56,53 +72,39 @@ func _ready() -> void:
 	camera.look_at(player.position+Vector3(0,1,0),Vector3.UP)
 
 func _add_environment() -> void:
-	var env:=Environment.new()
-	env.background_mode=Environment.BG_SKY
-	var sky:=Sky.new()
-	var atmos:=ProceduralSkyMaterial.new()
-	atmos.sky_top_color=Color("346e96")
-	atmos.sky_horizon_color=Color("a7c5cf")
-	atmos.ground_bottom_color=Color("a49b82")
-	atmos.ground_horizon_color=Color("b7b9af")
-	sky.sky_material=atmos
-	env.sky=sky
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
-	env.reflected_light_source=Environment.REFLECTION_SOURCE_BG
-	env.ambient_light_energy=.67
-	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-	var world:=WorldEnvironment.new()
-	world.environment=env
-	add_child(world)
-	var sun:=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-53,-24,0)
-	sun.light_energy=1.07
-	sun.light_color=Color("fff3db")
-	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=95.0
-	add_child(sun)
+	day_night=CityDayNight.new()
+	add_child(day_night)
+
 
 func _spawn_people_and_traffic() -> void:
 	var rng:=RandomNumberGenerator.new()
 	rng.seed=12771
-	for i in range(9):
+	var routes:Array=city.pedestrian_routes
+	for i in range(mini(routes.size(),26)):
+		var route:PackedVector3Array=routes[i]
+		if route.size()<2:continue
 		var npc:=CityPedestrian.new()
-		var gx:float=float(rng.randi_range(-2,1)) * 78.0 + 39.0
-		var gz:float=float(rng.randi_range(-2,1)) * 78.0 + 39.0
-		var edge:float=26.0 if rng.randi()%2==0 else -26.0
-		if rng.randi()%2==0:
-			npc.position=Vector3(gx+edge,.22,gz+rng.randf_range(-16,16))
-		else:
-			npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
+		npc.configure_route(route)
 		add_child(npc)
+	if routes.is_empty():
+		for i in range(9):
+			var npc:=CityPedestrian.new()
+			var gx:float=float(rng.randi_range(-2,1))*78.0+39.0
+			var gz:float=float(rng.randi_range(-2,1))*78.0+39.0
+			var edge:float=26.0 if rng.randi()%2==0 else -26.0
+			if rng.randi()%2==0:npc.position=Vector3(gx+edge,.22,gz+rng.randf_range(-16,16))
+			else:npc.position=Vector3(gx+rng.randf_range(-16,16),.22,gz+edge)
+			add_child(npc)
 	# Every approved model occurs in real moving traffic. Checkerboard loops
 	# keep turning routes separated and provide two groups of equally spaced
 	# vehicles on each loop, rather than rows of stationary showroom cars.
 	var specs:Array[Dictionary]=VehicleCatalog.all_specs()
-	var loop_centers:Array[Vector3]=[]
-	for row in range(-2,2):
-		for col in range(-2,2):
-			if (row+col)%2!=0:continue
-			loop_centers.append(Vector3((float(row)+.5)*CoastCity.PITCH,0,(float(col)+.5)*CoastCity.PITCH))
+	var loop_centers:Array[Vector3]=city.traffic_loop_centers
+	if loop_centers.is_empty():
+		for row in range(-2,2):
+			for col in range(-2,2):
+				if (row+col)%2!=0:continue
+				loop_centers.append(Vector3((float(row)+.5)*CoastCity.PITCH,0,(float(col)+.5)*CoastCity.PITCH))
 	for i in range(specs.size()):
 		var npc_car:=CityTraffic.new()
 		npc_car.configure_vehicle(str(specs[i]["key"]),VehicleCatalog.COLOR_KEYS[(i+1)%VehicleCatalog.COLOR_KEYS.size()])
@@ -176,6 +178,7 @@ func _on_player_attack_impact(kind:String)->void:
 
 func _physics_process(delta:float) -> void:
 	if hud==null or car_actions==null:return
+	hud.radio_status=driving_radio.status_text
 	var mute_engines:bool=driving_radio.update_mode(main_car.driven,hud.paused)
 	for car:CityVehicle in fleet:
 		if is_instance_valid(car) and car.engine_audio!=null:car.engine_audio.set_audio_paused(mute_engines)
@@ -244,6 +247,9 @@ func _physics_process(delta:float) -> void:
 				hud.objective="EXPLORE THE CITY • FIND YOUR CAR"
 
 	var target_pos:Vector3=main_car.global_position if main_car.driven else player.global_position
+	day_night.tick(delta,target_pos,main_car if main_car.driven else null)
+	hud.local_time_label=day_night.clock_text()
+	living_world.tick(delta)
 	var forward:Vector3=HighDetail.forward_for_yaw(yaw)
 	var distance_:float=(6.1 if camera_near else 9.0) if main_car.driven else 5.8
 	var lift:float=(3.25 if camera_near else 4.1) if main_car.driven else 3.5
@@ -258,6 +264,13 @@ func _physics_process(delta:float) -> void:
 	camera.global_position=camera.global_position.lerp(cam_target,clampf(delta*6.2,0,1))
 	camera.look_at(look_target,Vector3.UP)
 	hud.player_position=target_pos
+	if city.has_method("district_name_at"):
+		hud.district_label=city.call("district_name_at",target_pos)
+	hud.map_traffic.clear()
+	for vehicle:CityVehicle in fleet:
+		if is_instance_valid(vehicle) and not vehicle.driven:
+			hud.map_traffic.append(vehicle.global_position)
+
 	hud.camera_yaw=yaw
 	hud.speed=main_car.speed_kmh()
 	hud.vehicle_title=main_car.get_vehicle_name() if player.is_driving else ""
