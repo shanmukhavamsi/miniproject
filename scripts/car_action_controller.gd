@@ -24,16 +24,17 @@ func busy()->bool:
 	return mode!=""
 
 func begin_enter()->bool:
-	if busy() or player.is_driving or not car.is_car_stopped():
+	if busy() or player.is_driving:
 		return false
 	if player.global_position.distance_to(car.driver_door_stand())>7.25:
 		action_refused.emit("MOVE CLOSER TO DRIVER DOOR")
 		return false
+	if not car.reserve_boarding():return false
 	mode="enter"
-	phase="approach"
+	phase="wait_stop"
 	phase_clock=0.0
 	player.is_transitioning=true
-	player.transition_walk()
+	player.transition_idle()
 	return true
 
 func begin_exit()->bool:
@@ -65,36 +66,55 @@ func _physics_process(delta:float)->void:
 	else:
 		_process_exit(delta)
 
+func _cancel_enter(reason:String)->void:
+	player.is_transitioning=false
+	player.transition_idle()
+	car.set_driver_door_open(false)
+	car.cancel_boarding()
+	mode=""
+	phase=""
+	action_refused.emit(reason)
+
+func _begin_seating()->void:
+	phase_start=player.global_position
+	player.set_transition_no_collision(true)
+	player.transition_walk()
+	_enter_phase("seat")
+
 func _process_enter(delta:float)->void:
 	match phase:
+		"wait_stop":
+			if car.is_car_stopped():
+				player.transition_walk()
+				_enter_phase("approach")
+			elif phase_clock>4.0:_cancel_enter("VEHICLE DID NOT STOP")
 		"approach":
 			if player.step_to(car.driver_door_stand(),delta,4.2):
 				player.aim_reach()
 				car.set_driver_door_open(true)
 				_enter_phase("open")
 			elif phase_clock>5.0:
-				# Do not teleport into a car through a building if obstructed.
-				player.is_transitioning=false
-				player.transition_idle()
-				mode=""
-				phase=""
-				action_refused.emit("THE ROUTE TO THE DRIVER DOOR IS BLOCKED")
+				_cancel_enter("THE ROUTE TO THE DRIVER DOOR IS BLOCKED")
 		"open":
 			if car.is_door_open():
-				phase_start=player.global_position
-				player.set_transition_no_collision(true)
-				player.transition_walk()
-				_enter_phase("seat")
+				if car.has_npc_driver():
+					if car.request_npc_exit():_enter_phase("driver_out")
+					else:_cancel_enter("DRIVER EXIT BLOCKED")
+				else:_begin_seating()
+			elif phase_clock>4.0:_cancel_enter("VEHICLE DOOR DID NOT OPEN")
+		"driver_out":
+			if car.npc_exit_complete():_begin_seating()
 		"seat":
 			var t:float=smoothstep(0.0,1.0,clampf(phase_clock/.95,0,1))
-			player.global_position=phase_start.lerp(car.driver_seat_pos(),t)
+			player.global_position=phase_start.lerp(car.driver_seated_root(),t)
 			if t>=1.0:
+				player.model.global_rotation.y=car.global_rotation.y
 				player.enter_vehicle()
 				car.set_driver_door_open(false)
 				_enter_phase("close")
 		"close":
 			if car.is_door_closed():
-				car.driven=true
+				car.finish_boarding()
 				mode=""
 				phase=""
 				entered_car.emit()
@@ -103,7 +123,7 @@ func _process_exit(delta:float)->void:
 	match phase:
 		"open":
 			if car.is_door_open():
-				player.emerge_from_vehicle(car.driver_seat_pos())
+				player.emerge_from_vehicle(car.driver_seated_root())
 				phase_start=player.global_position
 				_enter_phase("out")
 		"out":
