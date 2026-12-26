@@ -26,6 +26,8 @@ var collider:StaticBody3D
 var hull_shape:BoxShape3D
 var collision_offset:Vector3=Vector3(0,.82,0)
 var stopped_by_solid:bool=false
+var npc_driver:VehicleOccupant
+var boarding_reserved:bool=false
 
 func configure_vehicle(key:String,color:String="original")->void:
 	vehicle_key=key
@@ -107,9 +109,7 @@ func set_driver_door_open(open_:bool)->void:
 	door_requested=open_
 
 func is_door_open()->bool:
-	# Only the original two sedans have approved door hinges; the other
-	# models use a non-door boarding sequence until separate door rigs exist.
-	return driver_door==null or absf(door_angle)>1.02
+	return is_bike() or (driver_door!=null and absf(door_angle)>1.02)
 
 func is_door_closed()->bool:
 	return driver_door==null or absf(door_angle)<.06
@@ -125,19 +125,19 @@ func driver_door_stand()->Vector3:
 		p=Vector3(-vehicle_width()*.77,.09,-vehicle_length()*.31)
 	else:
 		p=Vector3(-vehicle_width()*.95,.09,-.35)
+	if driver_door!=null and not is_bike():
+		p.z=to_local(driver_door.global_position).z+vehicle_length()*(.08 if kind()=="bus" else .12)
 	return global_transform*p
 
 func driver_seat_pos()->Vector3:
-	var pos:Vector3=Vector3(-vehicle_width()*.27,.57,.20)
+	var pos:Vector3=Vector3(-vehicle_width()*.27,maxf(.57,vehicle_height()*.43),-vehicle_length()*.08)
 	if is_bike():pos=Vector3(0,.83,0)
 	if kind()=="bus":pos=Vector3(-vehicle_width()*.27,vehicle_height()*.42,-vehicle_length()*.33)
 	return global_transform*pos
 
 func driver_exit_pos()->Vector3:
-	var pos:Vector3=Vector3(-vehicle_width()*1.2,.10,-.28)
-	if is_bike():pos=Vector3(-vehicle_width()*1.40,.08,0)
-	if kind()=="bus":pos=Vector3(-vehicle_width()*.93,.10,-vehicle_length()*.33)
-	return global_transform*pos
+	if not is_bike():return driver_door_stand()-global_transform.basis.x*.65
+	return global_transform*Vector3(-vehicle_width()*1.40,.08,0)
 
 func exit_position_is_clear()->bool:
 	var query:=PhysicsShapeQueryParameters3D.new()
@@ -174,7 +174,7 @@ func _safe_motion(motion:Vector3)->Vector3:
 func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 	if not driven:
 		speed=move_toward(speed,0,delta*6.5)
-		HighDetail.animate_wheels(wheel_rig,speed*delta,0.0,delta,wheel_radius())
+		HighDetail.animate_wheels(wheel_rig,0.0,0.0,delta,wheel_radius())
 		return
 	if door_requested or not is_door_closed():
 		speed=0
@@ -192,16 +192,68 @@ func tick_drive(delta:float,direction:Vector2,brake:bool)->void:
 		rotation.y-=steer*steering*delta*clampf(absf(speed)/13.0,.17,1.0)*signf(speed)
 	var fwd:Vector3=-global_transform.basis.z
 	var motion:Vector3=fwd*speed*delta
+	var travel_m:float=0.0
 	if absf((global_position+motion).x)<190 and absf((global_position+motion).z)<190:
 		var safe:Vector3=_safe_motion(motion)
 		global_position+=safe
+		travel_m=safe.dot(fwd.normalized())
 		if stopped_by_solid:speed=move_toward(speed,0,delta*42)
 	else:speed=0
 	# Gentle visible motorcycle leaning and realistic bus weight response.
 	var bank:float=.14 if is_bike() else (.014 if kind()=="bus" else .055)
 	body_roll=lerpf(body_roll,-steer*clampf(absf(speed)/40,0,bank),delta*(5.0 if kind()!="bus" else 2.0))
 	body.rotation.z=body_roll
-	HighDetail.animate_wheels(wheel_rig,speed*delta,steer,delta,wheel_radius())
+	HighDetail.animate_wheels(wheel_rig,travel_m,steer,delta,wheel_radius())
 
 func speed_kmh()->int:
 	return int(absf(speed)*3.6)
+
+func reserve_boarding()->bool:
+	if driven or boarding_reserved or not is_car_stopped():return false
+	boarding_reserved=true
+	return true
+
+func cancel_boarding()->void:
+	boarding_reserved=false
+
+func occupy_with_npc()->void:
+	if is_instance_valid(npc_driver):return
+	npc_driver=VehicleOccupant.new()
+	add_child(npc_driver)
+	npc_driver.position=to_local(driver_seated_root())
+
+func has_npc_driver()->bool:
+	return is_instance_valid(npc_driver)
+
+func request_npc_exit()->bool:
+	if not has_npc_driver():return true
+	var candidate:Vector3=driver_door_stand()-global_transform.basis.x*1.6+global_transform.basis.z*1.5
+	var query:=PhysicsShapeQueryParameters3D.new()
+	var shape:=CapsuleShape3D.new()
+	shape.radius=.36
+	shape.height=1.75
+	query.shape=shape
+	query.transform=Transform3D(Basis(),candidate+Vector3(0,.9,0))
+	query.collision_mask=1
+	query.exclude=[collider.get_rid()]
+	if not get_world_3d().direct_space_state.intersect_shape(query,1).is_empty():return false
+	npc_driver.begin_step_out(candidate)
+	return true
+
+func npc_exit_complete()->bool:
+	if not has_npc_driver():return true
+	if not npc_driver.walking:return false
+	var npc:=CityPedestrian.new()
+	npc.character_asset=HighDetail.MAN
+	npc.position=(get_parent() as Node3D).to_local(npc_driver.global_position)
+	get_parent().add_child(npc)
+	npc_driver.queue_free()
+	npc_driver=null
+	return true
+
+func finish_boarding()->void:
+	boarding_reserved=false
+	driven=true
+
+func driver_seated_root()->Vector3:
+	return driver_seat_pos()-Vector3(0,.45 if is_bike() else .77,0)
