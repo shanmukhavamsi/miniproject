@@ -94,6 +94,58 @@ static func add_collision(parent: Node3D, pos: Vector3, dims: Vector3) -> void:
 	body.add_child(shape)
 	parent.add_child(body)
 
+# Terrain overlays must support feet at their visible top. They remain on a
+# separate physics layer so the existing vehicle hull sweeps (mask 1) do not
+# suddenly treat ordinary curbs as obstacles.
+static func add_walkable_surface(parent: Node3D, pos: Vector3, dims: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.name = "WalkableTerrain"
+	body.collision_layer = 2
+	body.collision_mask = 0
+	body.position = pos
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = dims
+	shape.shape = box
+	body.add_child(shape)
+	parent.add_child(body)
+
+static func walkable_box(parent:Node3D,pos:Vector3,dims:Vector3,mat:Material)->void:
+	mesh_box(parent,pos,dims,mat)
+	add_walkable_surface(parent,pos,dims)
+
+# Capsule feet cannot climb vertical curb edges using move_and_slide alone.
+# Only query a step when ordinary movement hit a wall/curb in the prior
+# tick, avoiding a ray for every walking NPC on level ground. Remain grounded
+# and moving, and
+# validate both upward clearance and horizontal motion against all solids.
+static func step_onto_terrain(body:CharacterBody3D,motion:Vector3,radius:float)->void:
+	if not body.is_on_floor() or not body.is_on_wall() or body.velocity.y>0 or motion.length_squared()<.000001:return
+	var ahead:Vector3=body.global_position+motion.normalized()*(radius+motion.length()+.04)
+	var query:=PhysicsRayQueryParameters3D.create(ahead+Vector3.UP*.49,ahead-Vector3.UP*.10,2)
+	var hit:Dictionary=body.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():return
+	var point:Vector3=hit["position"]
+	var rise:float=point.y-body.global_position.y
+	if rise<.025 or rise>.45:return
+	var up:=Vector3.UP*(rise+.006)
+	var start:Transform3D=body.global_transform
+	if body.test_move(start,up):return
+	var elevated:=start.translated(up)
+	if body.test_move(elevated,motion):return
+	body.global_position+=up
+
+# Once exiting a vehicle, put the capsule above a raised ground surface
+# before re-enabling terrain collision. Seating offsets remain untouched.
+static func clear_terrain_overlap(body:CharacterBody3D)->void:
+	var p:Vector3=body.global_position
+	var ray:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*.60,p-Vector3.UP*.20,2)
+	var hit:Dictionary=body.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():return
+	var ground:Vector3=hit["position"]
+	if ground.y>p.y and ground.y-p.y<=.60:
+		body.global_position.y=ground.y+.006
+
 static func build_character(parent: Node3D, jacket: Material, skin: Material, trousers: Material, sneakers: Material, hair: Material) -> Dictionary:
 	mesh_box(parent, Vector3(0, 1.32, 0), Vector3(0.68, 0.77, 0.34), jacket, "Jacket")
 	mesh_box(parent, Vector3(0, 0.99, 0.01), Vector3(0.6, 0.12, 0.35), trousers, "Waist")

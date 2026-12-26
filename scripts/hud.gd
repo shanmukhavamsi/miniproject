@@ -28,6 +28,8 @@ var sprint_held:bool=false
 var brake_held:bool=false
 var paused:bool=false
 var desktop_mode:bool=false
+var desktop_redraw_time:float=0.0
+var fps_visible:bool=false
 signal radio_import_requested
 signal radio_original_requested
 var radio_status:String="COASTLINE AFTERGLOW — ORIGINAL"
@@ -53,8 +55,14 @@ func _ready()->void:
 	if desktop_mode and DisplayServer.get_name()!="headless":
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
-func _process(_delta:float)->void:
-	queue_redraw()
+func _process(delta:float)->void:
+	if not desktop_mode or paused:
+		queue_redraw()
+		return
+	desktop_redraw_time+=delta
+	if desktop_redraw_time>=1.0/30.0:
+		desktop_redraw_time=fposmod(desktop_redraw_time,1.0/30.0)
+		queue_redraw()
 
 func _scale()->float:
 	return clampf(get_viewport_rect().size.y/720.0,.62,1.5)
@@ -153,6 +161,9 @@ func _desktop_input(event:InputEvent)->void:
 		match event.keycode:
 			KEY_ESCAPE:
 				_set_desktop_pause(not paused)
+				return
+			KEY_F8:
+				fps_visible=not fps_visible
 				return
 			KEY_F11:
 				_desktop_fullscreen()
@@ -343,7 +354,7 @@ func get_move_vector()->Vector2:
 	if _button_down("turn_right"):steer+=1.0
 	if absf(keyboard.x)>absf(steer):steer=keyboard.x
 	var accelerator:bool=_button_down("car_gas") or Input.is_action_pressed("move_forward")
-	brake_held=_button_down("car_brake") or Input.is_action_pressed("move_back") or Input.is_action_pressed("jump")
+	brake_held=_button_down("car_brake") or Input.is_action_pressed("move_back") or (not desktop_mode and Input.is_action_pressed("jump"))
 	var throttle:float=0.0
 	if accelerator and not brake_held:
 		throttle=-1.0
@@ -443,6 +454,9 @@ func _draw()->void:
 		var caption:Rect2=Rect2(Vector2(20*u,s.y-45*u),Vector2(255*u,30*u))
 		draw_rect(caption,Color(.02,.08,.09,.53))
 		draw_string(font,caption.position+Vector2(10*u,21*u),district_label+" | "+local_time_label,HORIZONTAL_ALIGNMENT_LEFT,-1,int(14*u),Color("e5eae0"))
+	if desktop_mode and fps_visible:
+		draw_rect(Rect2(Vector2(s.x-140*u,12*u),Vector2(128*u,39*u)),Color(.02,.075,.085,.78))
+		draw_string(font,Vector2(s.x-132*u,37*u),"%d FPS"%Engine.get_frames_per_second(),HORIZONTAL_ALIGNMENT_LEFT,-1,int(18*u),Color("b3e6b0"))
 	if paused:
 		if desktop_mode:_draw_desktop_settings(s,u,font)
 		else:_draw_settings(s,u,font)

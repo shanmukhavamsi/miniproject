@@ -20,6 +20,9 @@ var _night_lamp_counter:int=0
 var mobile_batching:bool=false
 var mobile_batched_boxes:int=0
 var mobile_batch_count:int=0
+var desktop_batching:bool=false
+var desktop_batched_shapes:int=0
+var desktop_detail_batches:int=0
 const WORLD_LIMIT:=410.0
 var player_spawn:=Vector3(-20,.22,-19.4)
 var car_spawn:=Vector3(-20,.18,-16)
@@ -41,6 +44,8 @@ func _prepare_mats()->void:
 	mats["lamp"]=CityArt.material(Color("ffeab3"),.15,0,true)
 	mats["leaf"]=CityArt.material(Color("358263"),.95)
 	mats["leaf_bright"]=CityArt.material(Color("55af75"),.95)
+	mats["palm_foliage"]=CityArt.material(Color("#3c7356"),.95)
+	(mats["palm_foliage"] as StandardMaterial3D).cull_mode=BaseMaterial3D.CULL_DISABLED
 	mats["wood"]=CityArt.material(Color("92734e"))
 	mats["blue_glass"]=CityArt.material(Color("5b8793"),.13,.35)
 	mats["warm_glass"]=CityArt.material(Color("e3c494"),.21,.18,true)
@@ -125,6 +130,7 @@ func _build_world()->void:
 	_landmark()
 	_flush_architecture()
 	if mobile_batching:_batch_mobile_static_boxes()
+	if desktop_batching:_batch_desktop_detail()
 	_make_pedestrian_routes()
 
 func _crosswalk(at:Vector3)->void:
@@ -140,10 +146,10 @@ func _block(cx:float,cz:float,i:int,j:int)->void:
 	block.name="District_%d_%d"%[i,j]
 	block.position=Vector3(cx,0,cz)
 	add_child(block)
-	CityArt.mesh_box(block,Vector3(0,.09,0),Vector3(58.9,.18,58.9),mats["pavement"])
+	CityArt.walkable_box(block,Vector3(0,.09,0),Vector3(58.9,.18,58.9),mats["pavement"])
 	for d in [-29.5,29.5]:
-		CityArt.mesh_box(block,Vector3(d,.1,0),Vector3(.65,.23,59.5),mats["verge"])
-		CityArt.mesh_box(block,Vector3(0,.1,d),Vector3(59.5,.23,.65),mats["verge"])
+		CityArt.walkable_box(block,Vector3(d,.1,0),Vector3(.65,.23,59.5),mats["verge"])
+		CityArt.walkable_box(block,Vector3(0,.1,d),Vector3(59.5,.23,.65),mats["verge"])
 	var n:int=(i+2)*4+j+2
 	if n==5:
 		_parking_plaza(block)
@@ -191,7 +197,7 @@ func _building(parent:Node3D,base:Vector3,ht:float,variant:int)->void:
 	CityArt.mesh_box(building,Vector3(0,3.0,front_z-.10),Vector3(sign_width,.68,.14),mats["dark"])
 	CityArt.add_text(building,storefronts[variant%storefronts.size()],Vector3(0,3.0,front_z-.19),22,Color("fff3cb"))
 	# Narrow entrance platform and paired planted pots; they stay close to the facade.
-	CityArt.mesh_box(building,Vector3(0,.12,front_z-.55),Vector3(minf(half_width*1.2,5.0),.20,1.0),mats["verge"])
+	CityArt.walkable_box(building,Vector3(0,.12,front_z-.55),Vector3(minf(half_width*1.2,5.0),.20,1.0),mats["verge"])
 	for side in [-1.0,1.0]:
 		var pot_pos:=Vector3(side*minf(half_width*.60,4.0),.37,front_z-.65)
 		CityArt.mesh_cylinder(building,pot_pos,.46,.34,.70,mats["brown"],12)
@@ -217,27 +223,27 @@ func _add_windows()->void:
 # East-side paved parking plaza gives players a safe starting area and
 # driveway access, while the main city roadway remains completely clear.
 func _parking_plaza(parent:Node3D)->void:
-	CityArt.mesh_box(parent,Vector3(14.5,.185,13),Vector3(27.0,.028,32.0),mats["road"])
+	CityArt.walkable_box(parent,Vector3(14.5,.185,13),Vector3(27.0,.028,32.0),mats["road"])
 	for z in [23.0,15.0,7.0]:
 		# 3.8 m wide / 8 m long bays; the aisle is open toward the road.
 		CityArt.mesh_box(parent,Vector3(15.0,.208,z-2.1),Vector3(8.0,.018,.12),mats["line"])
 		CityArt.mesh_box(parent,Vector3(15.0,.208,z+2.1),Vector3(8.0,.018,.12),mats["line"])
 		CityArt.mesh_box(parent,Vector3(11.0,.208,z),Vector3(.12,.018,4.2),mats["line"])
 	# Parkland remains on the western half of this district, away from the aisle.
-	CityArt.mesh_box(parent,Vector3(-13,.24,0),Vector3(28,.09,55),mats["grass"])
+	CityArt.walkable_box(parent,Vector3(-13,.24,0),Vector3(28,.09,55),mats["grass"])
 	for x in [-23.0,-9.0]:
 		for z in [-20.0,-6.0,8.0,21.0]:
 			_tree(parent,Vector3(x,.32,z))
-	CityArt.mesh_box(parent,Vector3(13,.22,-10),Vector3(24,.08,12),mats["pavement"])
+	CityArt.walkable_box(parent,Vector3(13,.22,-10),Vector3(24,.08,12),mats["pavement"])
 	CityArt.mesh_cylinder(parent,Vector3(9,1.2,-2.5),.065,.09,2.4,mats["steel"],8)
 	CityArt.mesh_box(parent,Vector3(9,2.1,-2.5),Vector3(2.4,.72,.10),mats["teal"])
 	CityArt.add_text(parent,"P  PARKING",Vector3(9,2.1,-2.56),21,Color.WHITE)
 	CityArt.add_collision(parent,Vector3(9,1.2,-2.5),Vector3(.18,2.4,.18))
 
 func _park(parent:Node3D)->void:
-	CityArt.mesh_box(parent,Vector3(0,.24,0),Vector3(55,.09,55),mats["grass"])
-	CityArt.mesh_box(parent,Vector3(0,.3,0),Vector3(5,.06,55),mats["pavement"])
-	CityArt.mesh_box(parent,Vector3(0,.31,0),Vector3(55,.06,5),mats["pavement"])
+	CityArt.walkable_box(parent,Vector3(0,.24,0),Vector3(55,.09,55),mats["grass"])
+	CityArt.walkable_box(parent,Vector3(0,.3,0),Vector3(5,.06,55),mats["pavement"])
+	CityArt.walkable_box(parent,Vector3(0,.31,0),Vector3(55,.06,5),mats["pavement"])
 	for k in range(16):
 		var x:float=-21+10.5*(k%4)
 		var z:float=-21+10.5*int(k/4)
@@ -265,8 +271,7 @@ func _palm(parent:Node3D,p:Vector3,h:float)->void:
 		CityArt.mesh_cylinder(root,Vector3(sway*t*t,h*t,0),radius*.94,radius,h/8+.015,mats["wood"],10)
 	var surface:=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var foliage:=CityArt.material(Color("#3c7356"),.95)
-	foliage.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var foliage:StandardMaterial3D=mats["palm_foliage"]
 	for k in range(11):
 		var a_:float=float(k)*TAU/11.0+rand.randf_range(-.18,.18)
 		var axis:=Vector3(sin(a_),0,cos(a_))
@@ -467,7 +472,7 @@ func _land_rect(rect:Rect2,mat:Material)->void:
 
 func _road_rect(rect:Rect2)->void:
 	map_roads.append(rect)
-	CityArt.mesh_box(self,Vector3(rect.get_center().x,-.008,rect.get_center().y),Vector3(rect.size.x,.048,rect.size.y),mats["road"])
+	CityArt.walkable_box(self,Vector3(rect.get_center().x,-.008,rect.get_center().y),Vector3(rect.size.x,.048,rect.size.y),mats["road"])
 
 func _coastal_geography()->void:
 	# Water is visible all around the three landmasses. Bridge decks are real
@@ -601,6 +606,11 @@ func _box(parent:Node3D,pos:Vector3,dims:Vector3,mat_key:String,rotation_:Vector
 	var local:=Transform3D(Basis.from_euler(rotation_)*Basis.from_scale(dims),pos)
 	(_batched_architecture[mat_key] as Array).append(parent.global_transform*local)
 
+# Batch the visible terrain exactly as before; physics remains independent.
+func _terrain_box(parent:Node3D,pos:Vector3,dims:Vector3,mat_key:String)->void:
+	_box(parent,pos,dims,mat_key)
+	CityArt.add_walkable_surface(parent,pos,dims)
+
 func _flush_architecture()->void:
 	if mobile_batching:
 		var groups:Dictionary={}
@@ -676,6 +686,88 @@ func _batch_mobile_static_boxes()->void:
 		mobile_batch_count+=1
 		mobile_batched_boxes+=nodes.size()
 		for n:Node in nodes:n.free()
+
+# Spatially batch the exact existing static geometry: every cylinder segment,
+# palm frond and sphere remains at its original mesh resolution and transform.
+# Collect no collision or animated geometry. Keep opaque materials, shadows,
+# world-coordinate UVs and individual chunk bounds for camera frustum culling.
+func _batch_desktop_detail()->void:
+	var merged:Dictionary={}
+	var instanced:Dictionary={}
+	for n:Node in find_children("*","MeshInstance3D",true,false):
+		var mi:=n as MeshInstance3D
+		if mi.mesh==null or not mi.visible or mi.get_child_count()>0 or not mi.get_groups().is_empty():continue
+		var mat:=mi.material_override as BaseMaterial3D
+		if mat==null or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED:continue
+		if not (mi.mesh is SphereMesh or mi.mesh is CylinderMesh or (mi.mesh is ArrayMesh and mat==mats["palm_foliage"])):continue
+		if mi.mesh.get_surface_count()!=1:continue
+		if mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).surface_get_primitive_type(0)!=Mesh.PRIMITIVE_TRIANGLES:continue
+		var xf:Transform3D=global_transform.affine_inverse()*mi.global_transform
+		var cell:=Vector2i(floori(xf.origin.x/78.0),floori(xf.origin.z/78.0))
+		var key:String="%s/%s/%s/%s/%s/%s"%[mat.get_instance_id(),mi.cast_shadow,mi.layers,mi.gi_mode,cell.x,cell.y]
+		if mi.mesh is SphereMesh:
+			# All exact radius/height/radial/ring/hemisphere combinations use
+			# their original mesh. Nonuniform instance scale preserves the
+			# original tree ellipsoid rather than regenerating its vertices.
+			var sphere:=mi.mesh as SphereMesh
+			key+="/sphere/%s/%s/%s/%s/%s"%[sphere.radius,sphere.height,sphere.radial_segments,sphere.rings,sphere.is_hemisphere]
+			if not instanced.has(key):instanced[key]={"mesh":mi.mesh,"mat":mat,"shadow":mi.cast_shadow,"layers":mi.layers,"gi":mi.gi_mode,"items":[],"nodes":[]}
+			(instanced[key]["items"] as Array).append(xf)
+			(instanced[key]["nodes"] as Array).append(mi)
+		elif mi.mesh is CylinderMesh or (mi.mesh is ArrayMesh and mat==mats["palm_foliage"]):
+			# SurfaceTool's normal transform is correct for unit bases only;
+			# leave any nonuniformly scaled unique mesh untouched.
+			var sc:Vector3=xf.basis.get_scale()
+			if not sc.is_equal_approx(Vector3.ONE) or xf.basis.determinant()<0.99:continue
+			var format_key:String=""
+			for a:Variant in mi.mesh.surface_get_arrays(0):
+				format_key+="1" if a!=null and a.size()>0 else "0"
+			key+="/surface/"+format_key
+			if not merged.has(key):merged[key]={"mat":mat,"shadow":mi.cast_shadow,"layers":mi.layers,"gi":mi.gi_mode,"items":[],"nodes":[]}
+			(merged[key]["items"] as Array).append(xf)
+			(merged[key]["nodes"] as Array).append(mi)
+	for key:String in instanced:
+		var entry:Dictionary=instanced[key]
+		var nodes:Array=entry["nodes"]
+		if nodes.size()<2:continue
+		var mm:=MultiMesh.new()
+		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.mesh=entry["mesh"]
+		mm.instance_count=nodes.size()
+		for i:int in range(nodes.size()):mm.set_instance_transform(i,entry["items"][i])
+		var geo:=MultiMeshInstance3D.new()
+		geo.name="DesktopFoliageInstances"
+		geo.multimesh=mm
+		geo.material_override=entry["mat"]
+		geo.cast_shadow=entry["shadow"]
+		geo.layers=entry["layers"]
+		geo.gi_mode=entry["gi"]
+		add_child(geo)
+		desktop_batched_shapes+=nodes.size()
+		desktop_detail_batches+=1
+		for n:Node in nodes:n.free()
+	for key:String in merged:
+		var entry:Dictionary=merged[key]
+		var nodes:Array=entry["nodes"]
+		if nodes.size()<3:continue
+		var surface:=SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i:int in range(nodes.size()):
+			surface.append_from((nodes[i] as MeshInstance3D).mesh,0,entry["items"][i])
+		var mesh:=surface.commit()
+		if mesh==null or mesh.get_surface_count()!=1:continue
+		var geo:=MeshInstance3D.new()
+		geo.name="DesktopStaticDetail"
+		geo.mesh=mesh
+		geo.material_override=entry["mat"]
+		geo.cast_shadow=entry["shadow"]
+		geo.layers=entry["layers"]
+		geo.gi_mode=entry["gi"]
+		add_child(geo)
+		desktop_batched_shapes+=nodes.size()
+		desktop_detail_batches+=1
+		for n:Node in nodes:n.free()
+
 
 func _solid_box(parent:Node3D,pos:Vector3,dims:Vector3,key:String)->void:
 	_box(parent,pos,dims,key)
@@ -799,7 +891,7 @@ func _build_hotel_block(block:Node3D,n:int,j:int)->void:
 	_hotel(block,Vector3(11,.22,-14),n)
 	_hotel(block,Vector3(11,.22,14),n+1)
 	# Terraces west of the hotels leave a clear path through the block.
-	_box(block,Vector3(-15,.22,0),Vector3(19,.12,43),"lawn_path")
+	_terrain_box(block,Vector3(-15,.22,0),Vector3(19,.12,43),"lawn_path")
 	for z in [-18.0,-5.0,8.0,20.0]:
 		_cafe_table(block,Vector3(-17,.28,z),n+int(z))
 
@@ -831,16 +923,16 @@ func _villa(parent:Node3D,pos:Vector3,n:int)->void:
 		_box(h,Vector3(0,ht-1.7,d*.5+.08),Vector3(4.7,1.8,.14),"glass_sky")
 		_box(h,Vector3(0,ht-2.8,d*.5+.65),Vector3(5.3,.20,1.3),"cream_trim")
 	_box(h,Vector3(0,1.25,d*.5+.07),Vector3(1.45,2.4,.13),"wood")
-	_box(h,Vector3(0,.12,d*.5+1.4),Vector3(3.0,.25,2.6),"concrete")
+	_terrain_box(h,Vector3(0,.12,d*.5+1.4),Vector3(3.0,.25,2.6),"concrete")
 	_box(h,Vector3(0,2.62,d*.5+.95),Vector3(3.3,.18,1.8),"blue_roof")
 	for side in [-1.0,1.0]:
 		_box(h,Vector3(side*(w*.5+.06),2.3,0),Vector3(.12,1.65,2.5),"glass_sky")
 
 func _build_villa_block(block:Node3D,n:int)->void:
-	_box(block,Vector3(0,.22,0),Vector3(52.0,.12,52.0),"grass")
+	_terrain_box(block,Vector3(0,.22,0),Vector3(52.0,.12,52.0),"grass")
 	map_parks.append(Rect2(block.position.x-26,block.position.z-26,52,52))
-	_box(block,Vector3(0,.30,0),Vector3(5,.08,53),"lawn_path")
-	_box(block,Vector3(0,.30,0),Vector3(53,.08,5),"lawn_path")
+	_terrain_box(block,Vector3(0,.30,0),Vector3(5,.08,53),"lawn_path")
+	_terrain_box(block,Vector3(0,.30,0),Vector3(53,.08,5),"lawn_path")
 	for b in range(4):
 		var p:=Vector3(-14.0 if b%2==0 else 14.0,.20,-13.5 if b<2 else 13.5)
 		_villa(block,p,n*4+b)
@@ -858,13 +950,13 @@ func _build_market_block(block:Node3D,n:int)->void:
 			_building(block,p,19+float((n+b)%7),n*4+b)
 		else:
 			_tower(block,p,14.0,14.0,16.0+float((n+b)%6),n*4+b)
-	_box(block,Vector3(0,.28,0),Vector3(5.0,.1,52.0),"lawn_path")
+	_terrain_box(block,Vector3(0,.28,0),Vector3(5.0,.1,52.0),"lawn_path")
 
 func _green_park_details(parent:Node3D)->void:
 	# Running paths, landscaped planters, and an ornamental fountain.
 	for side in [-1.0,1.0]:
-		_box(parent,Vector3(side*23,.34,0),Vector3(2.2,.07,47),"lawn_path")
-		_box(parent,Vector3(0,.34,side*23),Vector3(47,.07,2.2),"lawn_path")
+		_terrain_box(parent,Vector3(side*23,.34,0),Vector3(2.2,.07,47),"lawn_path")
+		_terrain_box(parent,Vector3(0,.34,side*23),Vector3(47,.07,2.2),"lawn_path")
 		for z in [-15.0,15.0]:
 			_box(parent,Vector3(side*18,.66,z),Vector3(3.5,.65,1.4),"leaf")
 	CityArt.mesh_cylinder(parent,Vector3(0,1.12,0),.48,.68,1.4,mats["cream"],18)
@@ -873,9 +965,9 @@ func _green_park_details(parent:Node3D)->void:
 
 func _build_waterfront()->void:
 	# The east edge is the public beach, not another ring of generic blocks.
-	_box(self,Vector3(184.9,.012,0),Vector3(19.5,.065,362),"sand")
-	_box(self,Vector3(192.8,.054,0),Vector3(4.0,.035,362),"wet_sand")
-	_box(self,Vector3(170.9,.10,0),Vector3(9.2,.22,360),"boardwalk")
+	_terrain_box(self,Vector3(184.9,.012,0),Vector3(19.5,.065,362),"sand")
+	_terrain_box(self,Vector3(192.8,.054,0),Vector3(4.0,.035,362),"wet_sand")
+	_terrain_box(self,Vector3(170.9,.10,0),Vector3(9.2,.22,360),"boardwalk")
 	map_beaches.append(Rect2(176,-181,19,362))
 	# Curved-looking dunes/soft landscaping clusters at the beach ends.
 	for z in [-164.0,158.0]:
@@ -934,7 +1026,7 @@ func _lifeguard(pos:Vector3)->void:
 	_solid_box(hut,Vector3(0,2.25,0),Vector3(3.4,2.0,3.0),"hotel_mint")
 	_box(hut,Vector3(0,3.45,0),Vector3(4.2,.32,3.65),"port_red")
 	_box(hut,Vector3(0,2.65,1.53),Vector3(2.65,.85,.12),"glass_sky")
-	_box(hut,Vector3(0,1.26,2.0),Vector3(3.8,.2,1.10),"boardwalk")
+	_terrain_box(hut,Vector3(0,1.26,2.0),Vector3(3.8,.2,1.10),"boardwalk")
 	for k in range(5):
 		_box(hut,Vector3(0,float(k)*.25,3.3-float(k)*.28),Vector3(1.1,.12,.28),"wood")
 	_front_text(hut,"LIFE GUARD",Vector3(0,3.35,1.58),24,Color("fff9e4"))
@@ -947,7 +1039,7 @@ func _build_airport()->void:
 	_road_rect(Rect2(-273,-92,16,184))
 	_road_rect(Rect2(-309,-88,12,176))
 	_road_rect(Rect2(-337,-9,40,18))
-	_box(self,Vector3(-335,.027,0),Vector3(22,.065,190),"runway")
+	_terrain_box(self,Vector3(-335,.027,0),Vector3(22,.065,190),"runway")
 	map_roads.append(Rect2(-346,-95,22,190))
 	for z in range(-75,76,12):
 		_box(self,Vector3(-335,.067,float(z)),Vector3(.55,.02,5.7),"line")
@@ -959,7 +1051,7 @@ func _build_airport()->void:
 		for k in range(8):
 			_box(self,Vector3(-335+(float(k)-3.5)*2.25,.075,side*87.5),Vector3(1.55,.025,5.3),"line")
 		CityArt.add_text(self,"18" if side<0 else "36",Vector3(-335,.08,side*80.0),150,Color.WHITE,Vector3(-PI*.5,0 if side>0 else PI,0))
-	_box(self,Vector3(-296,.033,49),Vector3(26,.07,78),"runway")
+	_terrain_box(self,Vector3(-296,.033,49),Vector3(26,.07,78),"runway")
 	_box(self,Vector3(-296,.066,49),Vector3(.18,.027,75),"yellow")
 	var terminal:=Node3D.new()
 	terminal.position=Vector3(-241,.08,-45)
@@ -977,7 +1069,7 @@ func _build_airport()->void:
 	_front_text(terminal,"COAST INTERNATIONAL",Vector3(0,6.85,17.62),46,Color("edf4f5"))
 	_front_text(terminal,"DEPARTURES   /   ARRIVALS",Vector3(0,5.6,17.65),28,Color("ece1c4"))
 	# Terminal forecourt and marked parking/taxi pickup lanes (empty).
-	_box(self,Vector3(-242,.045,-19),Vector3(35,.09,13),"pavement")
+	_terrain_box(self,Vector3(-242,.045,-19),Vector3(35,.09,13),"pavement")
 	for z in [-23.0,-17.0]:
 		_box(self,Vector3(-242,.103,z),Vector3(31,.025,.16),"yellow")
 	for x in [-252.0,-228.8]:
@@ -1024,11 +1116,11 @@ func _build_port()->void:
 	_road_rect(Rect2(69,221,18,91))
 	_road_rect(Rect2(-5,239,166,14))
 	_road_rect(Rect2(-5,299,166,14))
-	_box(self,Vector3(78,.029,278),Vector3(161,.065,79),"pavement")
+	_terrain_box(self,Vector3(78,.029,278),Vector3(161,.065,79),"pavement")
 	# Asphalt overlays above the apron base.
 	for x in [77.9]:
-		_box(self,Vector3(x,.071,279),Vector3(18,.04,80),"road")
-	_box(self,Vector3(78,.071,306),Vector3(166,.04,14),"road")
+		_terrain_box(self,Vector3(x,.071,279),Vector3(18,.04,80),"road")
+	_terrain_box(self,Vector3(78,.071,306),Vector3(166,.04,14),"road")
 	for z in range(230,314,9):
 		_box(self,Vector3(78,.10,float(z)),Vector3(.14,.025,3.4),"yellow")
 	for z in [262.5,287.5]:

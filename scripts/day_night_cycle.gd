@@ -8,6 +8,7 @@ const UPDATE_SECONDS:float=.45
 const START_HOUR:float=7.35
 const MAX_STREET_LIGHTS:int=12
 const MAX_HEADLIGHTS:int=4
+const MAX_REAR_SPILLS:int=2
 const PALETTES:Array=[
 	# hour, zenith, horizon, ground haze, cloud, sun tint, ambient tint,
 	# key sunlight energy, ambient energy, night light intensity, fog density
@@ -38,6 +39,7 @@ var _driven:Node3D
 var _street_lights:Array[Light3D]=[]
 var _emission:Dictionary={}
 var _vehicle_beams:Dictionary={}
+var _rear_spills:Dictionary={}
 
 func _ready()->void:
 	name="CoastalDayNight"
@@ -176,6 +178,8 @@ func refresh_targets()->void:
 			var actor:=car as Node3D
 			var beam:=_make_beam(actor)
 			_vehicle_beams[actor]=beam
+			if actor.has_method("vehicle_light_anchor"):
+				_rear_spills[actor]=_make_rear_spill(actor)
 	_apply_local_lights()
 
 func _register_emission(material:Material,node:Node)->void:
@@ -197,7 +201,7 @@ func _make_beam(actor:Node3D)->SpotLight3D:
 	var length_:float=float(actor.call("vehicle_length")) if actor.has_method("vehicle_length") else 4.4
 	var height_:float=float(actor.call("vehicle_height")) if actor.has_method("vehicle_height") else 1.5
 	var bike:bool=bool(actor.call("is_bike")) if actor.has_method("is_bike") else false
-	beam.position=Vector3(0,clampf(height_*.43,.55,1.3),-length_*.48)
+	beam.position=actor.call("vehicle_light_anchor",true) if actor.has_method("vehicle_light_anchor") else Vector3(0,clampf(height_*.43,.55,1.3),-length_*.48)
 	beam.rotation.x=-.085
 	beam.spot_range=26.0 if not bike else 19.0
 	beam.spot_angle=41.0 if not bike else 31.0
@@ -205,6 +209,19 @@ func _make_beam(actor:Node3D)->SpotLight3D:
 	beam.spot_angle_attenuation=1.4
 	actor.add_child(beam)
 	return beam
+
+func _make_rear_spill(actor:Node3D)->OmniLight3D:
+	var lamp:=OmniLight3D.new()
+	lamp.name="NightRearRedSpill"
+	lamp.visible=false
+	lamp.shadow_enabled=false
+	lamp.light_color=Color("ff2115")
+	lamp.light_energy=.20
+	lamp.omni_range=3.0
+	lamp.omni_attenuation=1.75
+	lamp.position=actor.call("vehicle_light_anchor",false)
+	actor.add_child(lamp)
+	return lamp
 
 func _apply_local_lights()->void:
 	for material:Variant in _emission.keys():
@@ -232,8 +249,10 @@ func _apply_local_lights()->void:
 		if not is_instance_valid(actor):
 			_vehicle_beams.erase(actor)
 			continue
+		if actor.has_method("set_vehicle_night_level"):actor.call("set_vehicle_night_level",night_level)
 		var beam:SpotLight3D=_vehicle_beams[actor]
 		if not is_instance_valid(beam):continue
+		if actor.has_method("vehicle_light_anchor"):beam.position=actor.call("vehicle_light_anchor",true)
 		beam.visible=false
 		if night_level>.12 and (actor==_driven or (actor.is_in_group("traffic") and actor.global_position.distance_squared_to(_focus)<48.0*48.0)):
 			headlights.append(actor)
@@ -245,3 +264,27 @@ func _apply_local_lights()->void:
 		var beam:SpotLight3D=_vehicle_beams[headlights[i]]
 		beam.light_energy=1.9*night_level
 		beam.visible=true
+	# Only two nearby active vehicles receive subtle actual red road spill.
+	# Their emissive red lenses (and all parked lenses) are independent of
+	# this budget and follow the brake input immediately.
+	var eligible:Array[Node3D]=[]
+	for actor:Variant in _rear_spills.keys():
+		if not is_instance_valid(actor):
+			_rear_spills.erase(actor)
+			continue
+		var red:OmniLight3D=_rear_spills[actor]
+		if not is_instance_valid(red):continue
+		red.visible=false
+		if night_level>.12 and (actor==_driven or (actor.is_in_group("traffic") and actor.global_position.distance_squared_to(_focus)<24.0*24.0)):
+			eligible.append(actor)
+	eligible.sort_custom(func(a:Node3D,b:Node3D)->bool:
+		if a==_driven:return b!=_driven
+		if b==_driven:return false
+		return a.global_position.distance_squared_to(_focus)<b.global_position.distance_squared_to(_focus))
+	for i:int in range(mini(MAX_REAR_SPILLS,eligible.size())):
+		var actor:Node3D=eligible[i]
+		var red:OmniLight3D=_rear_spills[actor]
+		red.position=actor.call("vehicle_light_anchor",false)
+		var braking:bool=bool(actor.call("vehicle_is_braking")) if actor.has_method("vehicle_is_braking") else false
+		red.light_energy=(.75 if braking else .19)*night_level
+		red.visible=true

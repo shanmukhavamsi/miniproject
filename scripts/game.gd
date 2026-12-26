@@ -53,6 +53,7 @@ func _ready() -> void:
 	city=CoastCity.new()
 	city.name="World"
 	city.mobile_batching=mobile_streaming
+	city.desktop_batching=desktop_mode
 	add_child(city)
 	if mobile_streaming:
 		load_label.text="PREPARING THE CITY"
@@ -159,7 +160,7 @@ func _process(delta:float)->void:
 	if not mobile_streaming or not startup_complete:return
 	if hud.paused:return
 	stream_elapsed+=delta
-	if stream_elapsed<.10:return
+	if stream_elapsed<(.125 if desktop_mode else .10):return
 	stream_elapsed=0.0
 	var focus:Vector3=main_car.global_position if player.is_driving else player.global_position
 	_stream_mobile(focus)
@@ -185,13 +186,13 @@ func _stream_mobile(focus:Vector3,synchronous:bool=false)->void:
 		var d:float=car.global_position.distance_to(focus)
 		var protected:bool=car.driven or car.boarding_reserved or (car_actions!=null and car_actions.busy() and car==main_car)
 		var resident:bool=is_instance_valid(car.visual)
-		if (d>VEHICLE_RELEASE_RADIUS or not _mobile_actor_relevant(car.global_position,focus,60.0,resident)) and not protected:
+		if (d>VEHICLE_RELEASE_RADIUS or (not desktop_mode and not _mobile_actor_relevant(car.global_position,focus,60.0,resident))) and not protected:
 			car.release_visual()
 			continue
 		if car.has_npc_driver() and d>DRIVER_RELEASE_RADIUS and not protected:
 			car.npc_driver.set_mobile_visible(false)
 		if not is_instance_valid(car.visual):
-			if d<VEHICLE_LOAD_RADIUS or protected:jobs.append({"kind":"car","actor":car,"distance":d*.82})
+			if (d<VEHICLE_LOAD_RADIUS and _mobile_actor_relevant(car.global_position,focus,60.0,false)) or protected:jobs.append({"kind":"car","actor":car,"distance":d*.82})
 		elif car.has_npc_driver() and car.npc_driver.state.is_empty() and (d<DRIVER_LOAD_RADIUS or protected):
 			jobs.append({"kind":"driver","actor":car,"distance":d+2.0})
 	for npc:CityPedestrian in pedestrians:

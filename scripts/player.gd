@@ -21,7 +21,8 @@ var impact_sent:bool=false
 func _ready()->void:
 	name="PlayableCharacter"
 	add_to_group("player")
-	floor_snap_length=.18
+	floor_snap_length=.40
+	set_collision_mask_value(2,true)
 	var shape:=CollisionShape3D.new()
 	var capsule:=CapsuleShape3D.new()
 	capsule.radius=.35
@@ -60,6 +61,7 @@ func tick_motion(delta:float,walk_input:Vector2,camera_yaw:float,sprint:bool,jum
 		velocity.y=jump_velocity if jump and attack_kind=="" else -.5
 	else:
 		velocity.y-=gravity*delta
+	CityArt.step_onto_terrain(self,Vector3(velocity.x,0,velocity.z)*delta,.35)
 	move_and_slide()
 	if attack_kind!="":
 		return
@@ -133,6 +135,7 @@ func step_to(target:Vector3,delta:float,speed:float)->bool:
 	velocity.x=dir.x*minf(speed,diff.length()/maxf(delta,.016))
 	velocity.z=dir.z*minf(speed,diff.length()/maxf(delta,.016))
 	velocity.y=-.3 if is_on_floor() else velocity.y-gravity*delta
+	CityArt.step_onto_terrain(self,Vector3(velocity.x,0,velocity.z)*delta,.35)
 	move_and_slide()
 	return false
 
@@ -140,6 +143,7 @@ func set_transition_no_collision(enabled:bool)->void:
 	is_transitioning=enabled
 	set_collision_layer_value(1,not enabled)
 	set_collision_mask_value(1,not enabled)
+	set_collision_mask_value(2,not enabled)
 	velocity=Vector3.ZERO
 
 func enter_vehicle(car:CityVehicle)->void:
@@ -154,6 +158,7 @@ func enter_vehicle(car:CityVehicle)->void:
 	VehicleOccupant.seat_pose(skeleton,character_state.get("visual") as Node3D,car)
 	set_collision_layer_value(1,false)
 	set_collision_mask_value(1,false)
+	set_collision_mask_value(2,false)
 	velocity=Vector3.ZERO
 
 func emerge_from_vehicle(position_:Vector3)->void:
@@ -163,6 +168,7 @@ func emerge_from_vehicle(position_:Vector3)->void:
 	visible=true
 	set_collision_layer_value(1,false)
 	set_collision_mask_value(1,false)
+	set_collision_mask_value(2,false)
 	velocity=Vector3.ZERO
 	model.global_rotation=Vector3(0,model.global_rotation.y,0)
 	VehicleOccupant.reset_seat_pose(skeleton,character_state.get("visual") as Node3D)
@@ -171,11 +177,13 @@ func emerge_from_vehicle(position_:Vector3)->void:
 	transition_walk()
 
 func finish_exit()->void:
+	CityArt.clear_terrain_overlap(self)
 	is_driving=false
 	is_transitioning=false
 	visible=true
 	set_collision_layer_value(1,true)
 	set_collision_mask_value(1,true)
+	set_collision_mask_value(2,true)
 	velocity=Vector3.ZERO
 	_play_motion("Idle")
 

@@ -60,10 +60,11 @@ func _ready()->void:
 	rng.seed=int(absf(global_position.x*918+global_position.z*327))+1024
 	home=global_position
 	speed=rng.randf_range(.91,1.38)*walk_speed_multiplier
-	floor_snap_length=.22
+	floor_snap_length=.40
+	set_collision_mask_value(2,true)
 	var shape:=CollisionShape3D.new()
 	capsule_node=shape
-	shape.position=Vector3(0,.91,0)
+	shape.position=Vector3(0,.90,0)
 	var capsule:=CapsuleShape3D.new()
 	capsule.radius=.25
 	capsule.height=1.8
@@ -149,6 +150,7 @@ func _physics_process(delta:float)->void:
 	velocity.x=towards.x*speed
 	velocity.z=towards.z*speed
 	var old_pos:Vector3=global_position
+	CityArt.step_onto_terrain(self,Vector3(velocity.x,0,velocity.z)*delta,.25)
 	move_and_slide()
 	if (global_position-old_pos).length_squared()<.00001 or is_on_wall():
 		stalled+=delta

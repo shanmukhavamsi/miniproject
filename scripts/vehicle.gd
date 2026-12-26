@@ -33,6 +33,9 @@ var stopped_by_solid:bool=false
 var npc_driver:VehicleOccupant
 var boarding_reserved:bool=false
 var stream_mobile:bool=false
+var lamp_rig:VehicleLampRig
+var night_lamps:bool=false
+var brake_lamps:bool=false
 
 func configure_vehicle(key:String,color:String="original")->void:
 	vehicle_key=key
@@ -77,6 +80,12 @@ func ensure_visual()->void:
 	driver_door=HighDetail.find_driver_door(visual)
 	_make_cabin_detail()
 	set_paint(paint_key)
+	lamp_rig=VehicleLampRig.new()
+	visual.add_child(lamp_rig)
+	var metrics:Dictionary=HighDetail.model_metrics.get(vehicle_key,{})
+	var compression:Vector3=metrics.get("compression",Vector3.ONE)
+	lamp_rig.setup(vehicle_key,compression)
+	lamp_rig.set_state(night_lamps,brake_lamps)
 	if driver_door!=null:driver_door.rotation.y=door_angle
 
 func release_visual()->void:
@@ -88,6 +97,7 @@ func release_visual()->void:
 	cabin_detail=null
 	if is_instance_valid(visual):visual.free()
 	visual=null
+	lamp_rig=null
 
 # Approved source models are exterior shells. Reveal an understated cabin
 # seat and floor only with the door open, so closed body appearance is unchanged.
@@ -236,7 +246,28 @@ func exit_position_is_clear()->bool:
 	query.exclude=[collider.get_rid()]
 	return get_world_3d().direct_space_state.intersect_shape(query,2).is_empty()
 
+func set_vehicle_night_level(level:float)->void:
+	var enabled:bool=level>.12
+	if enabled==night_lamps:return
+	night_lamps=enabled
+	if is_instance_valid(lamp_rig):lamp_rig.set_state(night_lamps,brake_lamps)
+
+func set_brake_lamps(active:bool)->void:
+	if active==brake_lamps:return
+	brake_lamps=active
+	if is_instance_valid(lamp_rig):lamp_rig.set_state(night_lamps,brake_lamps)
+
+func vehicle_is_braking()->bool:
+	return brake_lamps
+
+func vehicle_light_anchor(front_:bool)->Vector3:
+	if is_instance_valid(lamp_rig):
+		var point:Vector3=lamp_rig.front_anchor if front_ else lamp_rig.rear_anchor
+		return to_local(lamp_rig.to_global(point))
+	return Vector3(0,clampf(vehicle_height()*.40,.45,1.4),vehicle_length()*( -.48 if front_ else .48))
+
 func _physics_process(delta:float)->void:
+	if not driven and not is_in_group("traffic"):set_brake_lamps(false)
 	var desired:float=-1.26 if door_requested else 0.0
 	door_angle=move_toward(door_angle,desired,delta*2.1)
 	if driver_door!=null:
@@ -269,6 +300,8 @@ func brake_reverse_ready()->bool:
 	return brake_hold_wait>=REVERSE_HOLD_DELAY
 
 func tick_pedal_drive(delta:float,direction:Vector2,brake:bool)->void:
+	# Reflect the actual DOWN input even while held through stop/reverse.
+	set_brake_lamps(brake and driven)
 	if not driven or door_requested or not is_door_closed():
 		brake_hold_wait=0.0
 		tick_drive(delta,Vector2.ZERO,false)
@@ -383,6 +416,7 @@ func npc_exit_complete()->bool:
 	return true
 
 func finish_boarding()->void:
+	set_brake_lamps(false)
 	boarding_reserved=false
 	driven=true
 

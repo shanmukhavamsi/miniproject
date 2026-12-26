@@ -10,6 +10,8 @@ func fail(message:String)->void:
 func _run()->void:
 	var game:Node3D=load("res://main.tscn").instantiate()
 	root.add_child(game)
+	while not game.startup_complete or game.process_mode==Node.PROCESS_MODE_DISABLED:await process_frame
+	Engine.max_fps=0
 	# Move the player clear of every lane so local traffic can be evaluated
 	# without artificial test obstruction.
 	game.player.global_position=Vector3(-30,.22,-30)
