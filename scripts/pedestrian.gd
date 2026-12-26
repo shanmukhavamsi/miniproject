@@ -70,8 +70,16 @@ func _ready()->void:
 	var chosen:String=character_asset if character_asset!="" else NPCatalog.path_for_index(npc_index)
 	character_asset=chosen
 	anim_state=HighDetail.add_character(model,chosen)
-	HighDetail.play_clip(anim_state,walk_clip)
+	_play_locomotion(walk_clip)
 	_find_dest()
+
+func _play_locomotion(clip:String,blend:float=.18)->void:
+	HighDetail.play_clip(anim_state,clip,blend)
+	var animator:AnimationPlayer=anim_state.get("animator") as AnimationPlayer
+	if animator==null:return
+	if clip=="Walk":animator.speed_scale=clampf(speed/1.20,.69,1.36)
+	elif clip=="Run":animator.speed_scale=clampf(speed/2.40,.55,1.30)
+	else:animator.speed_scale=1.0
 
 func _find_dest()->void:
 	if walk_route.size()>1:
@@ -88,7 +96,7 @@ func take_hit(action:String,away:Vector3)->void:
 	health=maxi(0,health-(2 if action=="kick" else 1))
 	stun_time=.60 if action=="kick" else .36
 	knockback=away.normalized()*(4.0 if action=="kick" else 2.5)
-	HighDetail.play_clip(anim_state,"Idle",.08)
+	_play_locomotion("Idle",.08)
 
 func _physics_process(delta:float)->void:
 	if not is_on_floor():
@@ -101,14 +109,14 @@ func _physics_process(delta:float)->void:
 		velocity.z=knockback.z
 		knockback=knockback.move_toward(Vector3.ZERO,delta*13)
 		move_and_slide()
-		if stun_time<=0:HighDetail.play_clip(anim_state,walk_clip,.15)
+		if stun_time<=0:_play_locomotion(walk_clip,.15)
 		return
 	if pause_at_waypoint>0.0:
 		pause_at_waypoint-=delta
 		velocity.x=0
 		velocity.z=0
 		move_and_slide()
-		if pause_at_waypoint<=0:HighDetail.play_clip(anim_state,walk_clip,.2)
+		if pause_at_waypoint<=0:_play_locomotion(walk_clip,.2)
 		return
 	var diff:Vector3=destination-global_position
 	diff.y=0
@@ -116,7 +124,7 @@ func _physics_process(delta:float)->void:
 		_find_dest()
 		if walk_route.size()>1 and rng.randf()<.27:
 			pause_at_waypoint=rng.randf_range(.7,2.3)
-			HighDetail.play_clip(anim_state,"Idle",.2)
+			_play_locomotion("Idle",.2)
 		return
 	var towards:Vector3=diff.normalized()
 	velocity.x=towards.x*speed
