@@ -34,6 +34,45 @@ static func add_car(parent:Node3D,path:String)->Node3D:
 	parent.add_child(visual)
 	return visual
 
+static func add_fleet_vehicle(parent:Node3D,key:String)->Node3D:
+	# Builds every approved vehicle at metre scale. Original PBR metallic,
+	# roughness and normal maps remain supplied by the imported GLB.
+	var spec:Dictionary=VehicleCatalog.get_spec(key)
+	var path:String=VehicleCatalog.model_path(key)
+	var model:Node3D=imported_model(path)
+	model.name="ApprovedPBR_"+key
+	var source_length:float=1.9
+	var desired_length:float=float(spec["length"])
+	var scale_:float=desired_length/source_length
+	model.scale=Vector3.ONE*scale_
+	model.rotation.y=PI
+	var lower:float=float(VehicleCatalog.MIN_Y.get(key,-.3))
+	model.position=Vector3(0,-lower*scale_+.03,0)
+	parent.add_child(model)
+	return model
+
+static func paint_vehicle(visual:Node3D,key:String,color:String)->void:
+	# "original" returns original diffuse material. Other colors replace
+	# only the atlas albedo, not its normal or roughness texture.
+	for child:Node in visual.find_children("*","MeshInstance3D",true,false):
+		var instance:MeshInstance3D=child as MeshInstance3D
+		if instance==null or instance.mesh==null:continue
+		for surface:int in range(instance.mesh.get_surface_count()):
+			var original:Material=instance.mesh.surface_get_material(surface)
+			if original==null:
+				original=instance.get_active_material(surface)
+			if original==null:continue
+			if color=="original":
+				instance.set_surface_override_material(surface,null)
+			elif original is BaseMaterial3D:
+				var texture_path:String=VehicleCatalog.paint_path(key,color)
+				if not ResourceLoader.exists(texture_path):
+					push_error("Approved paint map missing: "+texture_path)
+					continue
+				var new_material:BaseMaterial3D=original.duplicate() as BaseMaterial3D
+				new_material.albedo_texture=load(texture_path)
+				instance.set_surface_override_material(surface,new_material)
+
 # The original CC0 sedans had all 4 wheels fused into one mesh.
 # The build step splits the ORIGINAL triangles into named wheel pivots; UVs,
 # normals, geometry and the approved textures remain unchanged.
